@@ -145,9 +145,21 @@ export const backupRuns=sqliteTable('backup_runs',{
  cursor:integer('cursor').notNull().default(0),totalDocs:integer('total_docs').notNull().default(0),bytes:integer('bytes').notNull().default(0),attempts:integer('attempts').notNull().default(0),
  apiEvidence:text('api_evidence').notNull().default(''),
  verificationCursor:integer('verification_cursor').notNull().default(0),verifiedBytes:integer('verified_bytes').notNull().default(0),verificationStartedAt:text('verification_started_at').notNull().default(''),
+ copyScanCursor:integer('copy_scan_cursor').notNull().default(0),verificationScanCursor:integer('verification_scan_cursor').notNull().default(0),fileErrors:text('file_errors').notNull().default('{}'),
  lease:text('lease').notNull().default(''),leaseUntil:text('lease_until').notNull().default(''),lastError:text('last_error').notNull().default(''),
  createdAt:text('created_at').notNull(),updatedAt:text('updated_at').notNull(),finishedAt:text('finished_at').notNull().default(''),
 },t=>[uniqueIndex('backup_owner_day').on(t.owner,t.day),index('backup_owner_created').on(t.owner,t.createdAt)]);
+
+export const documentReprocessRuns=sqliteTable('document_reprocess_runs',{
+ owner:text('owner').notNull(),id:text('id').notNull(),status:text('status').notNull(),dryRun:integer('dry_run').notNull(),
+ snapshot:text('snapshot').notNull(),cursor:integer('cursor').notNull().default(0),totals:text('totals').notNull().default('{}'),
+ approvedRunId:text('approved_run_id').notNull().default(''),lease:text('lease').notNull().default(''),leaseUntil:text('lease_until').notNull().default(''),
+ stopReason:text('stop_reason').notNull().default(''),createdAt:text('created_at').notNull(),updatedAt:text('updated_at').notNull(),
+},t=>[primaryKey({columns:[t.owner,t.id]}),index('reprocess_owner_created').on(t.owner,t.createdAt)]);
+export const documentReprocessItems=sqliteTable('document_reprocess_items',{
+ owner:text('owner').notNull(),runId:text('run_id').notNull(),documentId:text('document_id').notNull(),sha256:text('sha256').notNull(),
+ priorExtraction:text('prior_extraction').notNull(),extraction:text('extraction').notNull(),report:text('report').notNull(),createdAt:text('created_at').notNull(),
+},t=>[primaryKey({columns:[t.owner,t.runId,t.documentId]})]);
 
 // Company catalogue is additive. Existing owner values remain immutable storage
 // identities, including R2 prefixes and bank/Gmail encryption associated data.
