@@ -1,3 +1,11 @@
+## 2026-12-14 · Lokal leveranskandidat för granskning
+
+Utgångspunkt är `origin/main` vid `2d39209`. [Samlad leveransrapport](docs/verification-2026-12-14/README.md) för applikationskod `dba796d` och slutlig teständring `60407b6` på `codex/mgeorge-final-complete-verification`. Rapporten innehåller samtliga 33 betyg, underlag för lokala beslut och begränsningar.
+
+- Rättat hanteringen av bilagebyte, netto och moms, bankunderlag, historik, navigering och rollberoende åtgärder. Lagt till `npm run quality:e2e` mot SQLite och lokala D1/R2.
+- Node 22 och 24 klarade vardera 3 366 tester på `60407b6`. Sites klarade 5 960 tester, typkontroll och bygge. Full audit för Sites är FAILED. En separat uppgradering klarade grinden i en provkopia. Grenens Sites-paketfiler är oförändrade.
+- Fortsätt med granskning av uppgraderingen, nya låsta Sites- och webbläsarprov, oberoende OCR-mätning och återstående behörighets- och schemabevis. Följ [fortsättningspunkten](docs/verification-2026-12-14/README.md#fortsätt-här). Kontrollera GitHub Actions på PR-versionen innan beslut. Ingen publicering eller ändring av skarpa data ingår.
+
 ## 2026-11-07 — modulär kodstädning och lokal launcher
 
 Arbetet utgår från den färskt verifierade huvudgrenen `4c7b210a0553314c2d9ce95804b892b891f4fe36`. PR63–69 är redan sammanslagna. Ny kandidat lägger till tydliga domäningångar, gemensam konfigurerbar AI-kärna, säkra start-/stoppkommandon, administrativ AI-status och svenska arkitekturguider. Befintliga ekonomiska regler, företagsgränser, original och audit flyttas inte genom omskrivning.

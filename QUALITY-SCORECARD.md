@@ -1,3 +1,9 @@
+## 2026-12-14 · Slutkontroll av Node och Sites
+
+**261,5/330 eller 7,92/10**, tidigare 258,5/330. 27 av 33 områden ligger på minst 8. Inget har belägg för 9,5. Produktionsmålet är **FAILED**. [Alla 33 bedömningar med ändringar, prov och kvarstående gränser](docs/verification-2026-12-14/README.md#bedömning-av-alla-33-områden).
+
+Höjningarna gäller verifierad navigation, mobil, sökning, leverantörsfakturor, PDF, dokumentgranskning, historik och betalstatus. Säkerhet samt kod och tester sänks på grund av den underkända beroendegrinden för Sites. OCR nådde 74 % recall på fryst underlag. Behörigheter, driftscheman och faktisk bank- och AI-acceptans har separata begränsningar i [leveranskontrollen](docs/verification-2026-12-14/README.md). Äldre avsnitt nedan avser respektive tidigare version.
+
 ## 2026-11-07 — kodstädning, oförändrade produktbetyg
 
 **Aktuell konservativ bedömning: 258,5/330 = 7,83/10; 27 av 33 områden minst 8.** Alla ursprungliga kriterier och numeriska betyg finns i [uppdaterad 33-radstabell](docs/cleanup/33-assessment.md) och [maskinläsbart underlag](docs/cleanup/33-assessment.json). Daterade historiska rapporter nedan bevaras.
