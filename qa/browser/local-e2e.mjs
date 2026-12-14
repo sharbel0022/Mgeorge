@@ -7,6 +7,7 @@ import {chromium} from 'playwright';
 import {localRuntime,roles,fixtureAccount} from './local-runtime.mjs';
 import {buildOpticalInputs} from '../../test/helpers/ocr-quality-corpus.mjs';
 import {captureSource,sourceSummary,writeJson} from '../../scripts/quality/core.mjs';
+import {adminAcceptance} from './admin-acceptance.mjs';
 
 const output=resolve(process.argv[2]||'.codex-work/local-e2e');
 const reduced=process.env.MG_E2E_REDUCED==='1';
@@ -453,6 +454,24 @@ async function run(runtime,service,role){
       });
     }
     const writer=role!=='viewer',manager=!sites||['owner','admin'].includes(role);
+    if(manager&&name===(sites?'imports':'import')){
+      await check('button Starta analys','Slutför en skrivskyddad förhandsgranskning och bevara fakturabalansen',async()=>{
+        await button('Starta analys').click();await button('Markera alla analyserade').waitFor({timeout:30000});
+        const status=await api('admin/reprocess');assert.equal(status.current.status,'completed');assert.equal(status.current.dry_run,true);await balance(true);
+      });
+      for(const title of ['Uppdatera status','Markera alla analyserade','Rensa urval'])await check('button '+title,'Åtgärden påverkar endast förhandsgranskning och urval',async()=>{
+        await button(title).click();await page.waitForFunction(()=>!document.querySelector('[data-rp=preview]')?.disabled);await balance(true);
+      });
+      const history=page.getByLabel('Välj tidigare körning');
+      await check('select Välj tidigare körning','Historik återläses från beständigt körnings-ID',async()=>{const id=await history.inputValue();await history.selectOption(id);assert.equal((await api('admin/reprocess?run='+id)).current.run_id,id);});
+      const approval=page.locator('[data-rp-confirm]');
+      await asserted(approval,'Godkännandet kan växlas, men ett tomt urval kan aldrig tillämpas',async()=>{await approval.check();assert.equal(await button('Godkänn vald batch').isDisabled(),true);await approval.uncheck();});
+      await asserted(button('Godkänn vald batch'),'Spärrad utan ett valt och godkänt dokument',async()=>assert.equal(await button('Godkänn vald batch').isDisabled(),true));
+    }
+    if(manager&&name==='settings'){
+      await check('button Hämta backupstatus','Aktuell serverstatus läses utan att aktivera backup',async()=>{await button('Hämta backupstatus').click();await page.waitForFunction(()=>!document.querySelector('[data-rp=backup-refresh]')?.disabled);assert.equal((await api('backups')).enabled,false);});
+      await check('button Fortsätt säkerhetskopiering','Avstängd när isolerade servern saknar backupkonfiguration',async()=>assert.equal(await button('Fortsätt säkerhetskopiering').isDisabled(),true));
+    }
     async function modalControl(c,allowed=true){
       await asserted(c,allowed?'Öppna dialog och stäng utan ny post':'Inaktiverad för rollen',async()=>{
         assert.equal(await c.isDisabled(),!allowed);
@@ -630,6 +649,12 @@ async function run(runtime,service,role){
       await modalControl(invoice);
     }
     if(!sites&&name==='settings'){
+      for(const control of [page.locator('.account-button'),page.locator('.brand[data-nav=overview]')]){
+        await asserted(control,'Företagslänk fungerar även före namnändring',async()=>{
+          const target=await control.getAttribute('data-nav');await control.click();await page.waitForURL(u=>(u.searchParams.get('tab')||'overview')===target);
+          if(target!=='settings')await go('settings');
+        });
+      }
       const form=page.locator('#settings-form');
       const values={company_name:'Syntetiska Test AB',organization_number:'5560160680',email:'qa@example.invalid',phone:'00000000',bankgiro:'123-4567',address:'Testgatan 1',
         gmail_sync_interval_minutes:0,sync_interval_minutes:0,auto_register_known:false,notifications_due:false,notifications_review:false};
@@ -669,6 +694,7 @@ async function run(runtime,service,role){
       });
     }
     if(!sites&&name==='connections'){
+      if(await button('Koppla banken').isVisible())await modalControl(button('Koppla banken'));
       await modalControl(button('Koppla från banken'));
       const range=page.locator('summary').filter({hasText:'Välj datumintervall'});
       await range.click();
@@ -740,6 +766,15 @@ async function run(runtime,service,role){
           await page.goBack({waitUntil:'domcontentloaded'});await link.waitFor();
         });
       }
+    }
+    for(const link of await page.locator('a[href^="https://"]:visible').all()){
+      const destination=await link.getAttribute('href');if(new URL(destination).origin===origin)continue;
+      await asserted(link,'Klick öppnar rätt extern måladress; testidentiteten lämnar aldrig loopback',async()=>{
+        assert.ok(/^https:\/\/(?:[^/]+\.)?(?:swedbank\.se|chatgpt\.site)\//.test(destination),destination);
+        const popup=(await link.getAttribute('target'))==='_blank'?page.waitForEvent('popup'):null;
+        await Promise.all([page.context().waitForEvent('request',{predicate:r=>r.url()===destination&&r.method()==='GET'}),link.click()]);
+        if(popup)await (await popup).close();else await go(name);
+      });
     }
     if(standalone)return;
     const nav=sites?'a[href="/"]:visible,a[href^="/?view="]:visible':'[data-nav]:visible';
@@ -943,6 +978,11 @@ try{
       for(const role of runtime==='Sites'?roles:['administrator'])await run(runtime,service,role);
     }finally{await service.close();}
   }
+  const admin=await adminAcceptance(browser,join(output,'admin'),{reduced});
+  results.push(...admin.results);network.push(...admin.network);
+  for(const row of admin.matrix)matrix.set(JSON.stringify([row[0],row[1],row[2],row[3]]),row);
+}catch(error){
+  errors.push({runtime:'runner',message:String(error.message).slice(0,600)});throw error;
 }finally{
   await browser.close();
   writeJson(join(output,'geometry.json'),geometry);
@@ -960,7 +1000,11 @@ try{
     return [runtime,view,part,control,role,expected,animation,result,backend,status,proof];
   })];
   writeFileSync(join(output,'control-matrix.csv'),'\ufeff'+detailed.map(row=>row.map(x=>'"'+x.replaceAll('"','""')+'"').join(';')).join('\r\n'),{mode:0o600});
-  writeJson(join(output,'results.json'),{source,reduced,browser:browser.version(),synthetic:true,results,errors});
+  const sourceAfter=sourceSummary(captureSource()),sourceChangedDuringRun=source.commit!==sourceAfter.commit||source.contentSha256!==sourceAfter.contentSha256;
+  if(sourceChangedDuringRun)errors.push({runtime:'runner',message:'Source changed during E2E verification'});
+  const uncovered=[...matrix.values()].filter(row=>row[6]==='NOT RUN');
+  if(uncovered.length)errors.push({runtime:'control-matrix',message:uncovered.length+' visible controls remain NOT RUN',controls:uncovered.map(row=>[row[0],row[1],row[2],row[3]])});
+  writeJson(join(output,'results.json'),{source,sourceAfter,sourceChangedDuringRun,reduced,browser:browser.version(),synthetic:true,results,errors});
   console.log({checks:results.length,errors:errors.length,layouts:geometry.length,rows:matrix.size});
 }
 assert.deepEqual(errors,[]);
