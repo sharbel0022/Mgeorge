@@ -1,17 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {stripTypeScriptTypes} from 'node:module';
 import {createCanvas} from '@napi-rs/canvas';
 import {adaptiveOcrTargetSize,preprocessCanvasForOcr,rotateCanvas90} from '../sites/lib/ocr-preprocess.js';
 import {reconstructOcrLayout} from '../sites/lib/ocr-layout.js';
-import {interpretInvoice as nodeParse} from '../src/invoice-extraction.js';
 import {word,observation,allWords} from './helpers/ocr-layout-fixtures.mjs';
+import {loadInvoiceParsers} from './helpers/load-invoice-parsers.mjs';
 
-const dataMod=src=>'data:text/javascript;base64,'+Buffer.from(src).toString('base64');
-const domainJs=dataMod(stripTypeScriptTypes(readFileSync(new URL('../sites/lib/domain.ts',import.meta.url),'utf8'),{mode:'transform'}).replace(/(['"])(\.\/[^'"]+)\1/g,(_,q,n)=>JSON.stringify(new URL('../sites/lib/'+n.slice(2),import.meta.url).href)));
-const sitesFieldsUrl=dataMod(readFileSync(new URL('../sites/lib/invoice-fields.js',import.meta.url),'utf8').replace(/(['"])(\.\/[^'"]+)\1/g,(_,q,n)=>JSON.stringify(n==='./domain'?domainJs:new URL('../sites/lib/'+n.slice(2),import.meta.url).href)));
-const {interpretInvoice:sitesParse}=await import(sitesFieldsUrl);
+const {node:nodeParse,sites:sitesParse}=await loadInvoiceParsers();
 
 const makeCanvas=(w,h)=>createCanvas(w,h);
 

@@ -3,20 +3,37 @@ import {copyFileSync,existsSync,mkdirSync,renameSync,statSync} from 'node:fs';
 import {dirname,join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {randomUUID} from 'node:crypto';
-import {createCanvas,loadImage} from '@napi-rs/canvas';
-import {createWorker,PSM} from 'tesseract.js';
 import {imageDimensions} from './image-dimensions.js';
 import {ocrInputHash,collectOcrBankgiroPage,bindOcrBankgiroEvidence} from '../sites/lib/ocr-bankgiro-evidence.js';
-import {recognizeInvoicePage,reconstructOcrLayout} from '../sites/lib/ocr-layout.js';
-import {preprocessCanvasForOcr,rotateCanvas90} from '../sites/lib/ocr-preprocess.js';
-import {interpretInvoice} from './invoice-extraction.js';
 import {reconstructPdfText,pdfPageNeedsOpticalText} from './pdf-text.js';
-import {getDocument,OPS} from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 const require=createRequire(import.meta.url);
 const CORE_FIELDS=['invoice_number','party','organization_number','issued_at','due_at','total_cents','vat_cents','net_cents','currency'];
 const BANKGIRO_LABEL=/(?<![\p{L}\p{N}/_-])(?:bankgirokonto|bankgiro|bg)(?=[\s.:#]|$)/iu;
-let ocr;
+let ocr,pdfMod,canvasMod,ocrMods;
+
+async function loadPdf(){return pdfMod||(pdfMod=await import('pdfjs-dist/legacy/build/pdf.mjs'));}
+async function loadCanvas(){return canvasMod||(canvasMod=await import('@napi-rs/canvas'));}
+async function loadOcrModules(){
+  if(!ocrMods){
+    const [tesseract,layout,preprocess,extraction]=await Promise.all([
+      import('tesseract.js'),
+      import('../sites/lib/ocr-layout.js'),
+      import('../sites/lib/ocr-preprocess.js'),
+      import('./invoice-extraction.js'),
+    ]);
+    ocrMods={
+      createWorker:tesseract.createWorker,
+      PSM:tesseract.PSM,
+      recognizeInvoicePage:layout.recognizeInvoicePage,
+      reconstructOcrLayout:layout.reconstructOcrLayout,
+      preprocessCanvasForOcr:preprocess.preprocessCanvasForOcr,
+      rotateCanvas90:preprocess.rotateCanvas90,
+      interpretInvoice:extraction.interpretInvoice,
+    };
+  }
+  return ocrMods;
+}
 
 function ensureLocalLangDir(){
   const sweRoot=dirname(require.resolve('@tesseract.js-data/swe/package.json'));
@@ -43,7 +60,7 @@ function ensureLocalLangDir(){
   }catch{return {langs:'swe',langPath:dirname(sweSrc)};}
 }
 
-function scoreObservation(layout,confidence,pageEvidence,inputSha256){
+function scoreObservation(interpretInvoice,layout,confidence,pageEvidence,inputSha256){
   const text=layout.text||'';
   const evidence=bindOcrBankgiroEvidence(inputSha256,text,[pageEvidence]);
   const parsed=interpretInvoice(text,{direction:'supplier',direction_confident:false,method:'ocr',ocrConfidence:confidence||0,ocrEvidence:evidence,ocrInputSha256:inputSha256});
@@ -58,24 +75,25 @@ function scoreObservation(layout,confidence,pageEvidence,inputSha256){
   return {score,coreCount,hasBgLabel,bgAccepted,invalidCount,confidence:confidence||0};
 }
 
-async function recognizeSingle(canvas,page,inputSha256,psm=PSM.AUTO,useRotateRetry=false){
+async function recognizeSingle(mods,canvas,page,inputSha256,psm=mods.PSM.AUTO,useRotateRetry=false){
   await ocr.setParameters({tessedit_pageseg_mode:psm,user_defined_dpi:'300'});
   const png=canvas.toBuffer('image/png');
-  const data=useRotateRetry?await recognizeInvoicePage(ocr,png):(await ocr.recognize(png,{},{text:true,blocks:true})).data;
-  const layout=reconstructOcrLayout(data.text,data.blocks);
+  const data=useRotateRetry?await mods.recognizeInvoicePage(ocr,png):(await ocr.recognize(png,{},{text:true,blocks:true})).data;
+  const layout=mods.reconstructOcrLayout(data.text,data.blocks);
   const pageEvidence=collectOcrBankgiroPage(layout.text,layout.blocks,page);
-  const metrics=scoreObservation(layout,data.confidence,pageEvidence,inputSha256);
+  const metrics=scoreObservation(mods.interpretInvoice,layout,data.confidence,pageEvidence,inputSha256);
   return {text:layout.text,confidence:data.confidence,pageEvidence,hasBlocks:Array.isArray(data.blocks)&&data.blocks.length>0,...metrics};
 }
 
 async function recognize(canvas,page=1,inputSha256=''){
-  const prep=preprocessCanvasForOcr(canvas,createCanvas);
+  const [{createCanvas},mods]=await Promise.all([loadCanvas(),loadOcrModules()]);
+  const prep=mods.preprocessCanvasForOcr(canvas,createCanvas);
   if(!ocr){
     const {langs,langPath}=ensureLocalLangDir();
-    ocr=await createWorker(langs,1,{langPath,cacheMethod:'none',logger:()=>{},errorHandler:()=>{}});
-    await ocr.setParameters({tessedit_pageseg_mode:PSM.AUTO,user_defined_dpi:'300'});
+    ocr=await mods.createWorker(langs,1,{langPath,cacheMethod:'none',logger:()=>{},errorHandler:()=>{}});
+    await ocr.setParameters({tessedit_pageseg_mode:mods.PSM.AUTO,user_defined_dpi:'300'});
   }
-  let best=await recognizeSingle(prep.canvas,page,inputSha256,PSM.AUTO,true);
+  let best=await recognizeSingle(mods,prep.canvas,page,inputSha256,mods.PSM.AUTO,true);
   let bestCanvas=prep.canvas;
   let bestSource=canvas;
   const done=candidate=>candidate.coreCount>=9&&candidate.invalidCount===0&&(!candidate.hasBgLabel||candidate.bgAccepted===1)&&candidate.confidence>=75;
@@ -83,25 +101,25 @@ async function recognize(canvas,page=1,inputSha256=''){
   if(prep.metrics.blank||done(best)||(!best.hasBlocks&&best.confidence>=90&&best.text.trim().length>0)){
     return {text:best.text,confidence:best.confidence,pageEvidence:best.pageEvidence};
   }
-  // Orientation recovery for 90°/270°/180° pages when initial pass has very few fields.
-  if(best.coreCount<3){
+  // Orientation recovery for 90°/270°/180° pages only when upright text is unreadable or unlabelled.
+  if((best.coreCount===0&&best.confidence<65)||(best.coreCount<2&&best.confidence<50)){
     for(const deg of [90,270,180]){
-      const rotated=rotateCanvas90(canvas,deg,createCanvas);
-      const rotPrep=preprocessCanvasForOcr(rotated,createCanvas);
-      const candidate=await recognizeSingle(rotPrep.canvas,page,inputSha256,PSM.AUTO,false);
+      const rotated=mods.rotateCanvas90(canvas,deg,createCanvas);
+      const rotPrep=mods.preprocessCanvasForOcr(rotated,createCanvas);
+      const candidate=await recognizeSingle(mods,rotPrep.canvas,page,inputSha256,mods.PSM.AUTO,false);
       if(candidate.score>best.score){best=candidate;bestCanvas=rotPrep.canvas;bestSource=rotated;}
       if(best.coreCount>=6&&best.confidence>=70)break;
     }
   }
   // Layout fallback: SPARSE_TEXT prevents multi-column header rows from merging across gaps.
   if(!done(best)&&(best.coreCount<9||best.invalidCount>0||(best.hasBgLabel&&!best.bgAccepted)||best.confidence<75)){
-    const sparse=await recognizeSingle(bestCanvas,page,inputSha256,PSM.SPARSE_TEXT,false);
+    const sparse=await recognizeSingle(mods,bestCanvas,page,inputSha256,mods.PSM.SPARSE_TEXT,false);
     if(sparse.score>best.score)best=sparse;
   }
   // Noise/blur fallback: gentle denoise + unsharp mask for degraded scans.
   if(!done(best)&&(best.coreCount<8||best.confidence<72)){
-    const enhanced=preprocessCanvasForOcr(bestSource,createCanvas,{denoise:true,sharpen:true});
-    const candidate=await recognizeSingle(enhanced.canvas,page,inputSha256,PSM.AUTO,false);
+    const enhanced=mods.preprocessCanvasForOcr(bestSource,createCanvas,{denoise:true,sharpen:true});
+    const candidate=await recognizeSingle(mods,enhanced.canvas,page,inputSha256,mods.PSM.AUTO,false);
     if(candidate.score>best.score)best=candidate;
   }
   return {text:best.text,confidence:best.confidence,pageEvidence:best.pageEvidence};
@@ -115,16 +133,19 @@ async function run(workerData){
   const inputSha256=ocrInputHash(bytes);
   if(workerData.mime_type!=='application/pdf'){
     imageDimensions(bytes,workerData.mime_type);
+    const {createCanvas,loadImage}=await loadCanvas();
     const image=await loadImage(Buffer.from(bytes));
     if(image.width*image.height>12_000_000)throw Error('pixels');
     const canvas=createCanvas(image.width,image.height);canvas.getContext('2d').drawImage(image,0,0);
     const result=await recognize(canvas,1,inputSha256);
     return {pageCount:1,text:result.text,confidence:result.confidence,method:'ocr',ocrEvidence:bindOcrBankgiroEvidence(inputSha256,result.text,[result.pageEvidence])};
   }
+  const {getDocument,OPS}=await loadPdf();
   const loading=getDocument({data:bytes,isEvalSupported:false,useSystemFonts:true,disableFontFace:true,verbosity:0});
   const pdf=await loading.promise;
   try{
     if(workerData.preview){
+      const {createCanvas}=await loadCanvas();
       const page=await pdf.getPage(1),view=page.getViewport({scale:1.4});
       if(view.width*view.height>12000000)throw Error('pixels');
       const canvas=createCanvas(Math.ceil(view.width),Math.ceil(view.height));
@@ -141,6 +162,7 @@ async function run(workerData){
       const viewAtOne=page.getViewport({scale:1});
       const needsOpticalText=pdfPageNeedsOpticalText(content.items,pageText,await page.getOperatorList(),OPS,viewAtOne.width*viewAtOne.height);
       if(needsOpticalText){
+        const {createCanvas}=await loadCanvas();
         method='ocr';const view=page.getViewport({scale:2});
         if(view.width*view.height>12_000_000)throw Error('pixels');
         const canvas=createCanvas(Math.ceil(view.width),Math.ceil(view.height));
