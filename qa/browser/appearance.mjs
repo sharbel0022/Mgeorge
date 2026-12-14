@@ -65,6 +65,9 @@ async function exercise(browser,engine,app,site,mobile,visual){
   };
   try{
     if(visual){
+      // The last-refresh footer includes local time. Freeze Date for snapshots only.
+      // Keep timers, requestAnimationFrame, the server and interaction tests on real time.
+      await page.clock.setFixedTime(new Date('2026-12-14T10:00:00Z'));
       await page.addInitScript({path:resolve('sites/node_modules/axe-core/axe.min.js')});
       for(const mode of ['light','dark']){
         await go('overview');
