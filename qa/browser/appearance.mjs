@@ -166,6 +166,15 @@ async function exercise(browser,engine,app,site,mobile,visual){
     await page.emulateMedia({colorScheme:'light'});
     await page.locator('html[data-theme=light]').waitFor();
     if(!mobile){
+      step='dialog focus race';
+      await click(appearance);
+      await dialog.evaluate(panel=>{
+        panel.close();
+        document.querySelector('.sidebar .nav-item').focus();
+      });
+      await dialog.waitFor({state:'detached'});
+      assert.equal(await nav.first().evaluate(n=>n===document.activeElement),true);
+      record('queued close does not steal focus');
       step='rapid navigation';
       await nav.nth(1).click();await nav.nth(2).click();await nav.first().click();
       await card.waitFor();await card.dblclick();

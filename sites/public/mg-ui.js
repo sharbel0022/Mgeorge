@@ -55,7 +55,8 @@
     panel.onclose = () => {
       reduced.removeEventListener('change', refresh);
       panel.remove();
-      if (trigger.isConnected) trigger.focus({preventScroll:true});
+      // The native close event is queued. A user can already have moved to another control.
+      if (trigger.isConnected && document.activeElement===document.body) trigger.focus({preventScroll:true});
     };
     document.body.append(panel);
     panel.showModal();

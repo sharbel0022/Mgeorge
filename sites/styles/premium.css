@@ -285,3 +285,32 @@ html body :is(.stat,.stat-card,.control-connection,.economy-card,.control-connec
 html[data-motion=off] body :is(.stat,.economy-card,.control-connection,.control-connections>button,.import-card,.bank-card,.connection-account,.ai-status,.connection-setting,.document-ocr-status) {perspective:none;transform-style:flat}
 html[data-motion=off] body :is(.stat,.economy-card,.control-connection,.control-connections>button,.import-card,.bank-card,.connection-account,.ai-status,.connection-setting,.document-ocr-status)::before {transform:none}
 html body button[aria-disabled=true] {cursor:not-allowed;background:var(--soft);color:var(--muted)}
+
+/* Loaded rows, attachments and invoice dialogs. */
+html body .shell .control-accounting-note {margin:12px 0 22px;padding:12px 16px;font-size:13px;line-height:1.55}
+html body .shell .control-hint {background:transparent;font-size:13px;line-height:1.6;color:var(--muted)}
+html body .shell .control-progress {padding:14px 18px;margin:12px 0}
+html body .shell .control-progress .control-hint {margin:0}
+html body .shell .control-connection .connection-dot {background:var(--amber)}
+html body .shell .control-connection .connection-dot.ok {background:var(--green)}
+html body .shell .control-connection small {font-size:12px}
+@media(min-width:1370px) {
+  html body .shell .control-connections {grid-template-columns:repeat(3,minmax(0,1fr))}
+  html body .shell .control-connection {flex-wrap:wrap;justify-content:start;gap:6px 10px;padding:16px}
+  html body .shell .control-connection small {flex-basis:90%;margin:0}
+}
+html:root body :is(.app-shell .search-field,.modal,.field,.search-field,form) :is(input,textarea)::placeholder {color:var(--muted);opacity:1}
+html body .modal .modal-shell>header,html body [role=dialog] header,html body .list-pagination {background:var(--card);border-color:var(--line);color:var(--ink)}
+html body :is(.modal .amount-summary,.modal .amount-summary>div,.list-pagination-controls,.modal .settlement-list>div) {border-color:var(--line)}
+html body :is(.amount-summary .balance-highlight,.segmented,.modal .upload-zone,.audit-list pre,.audit-list .audit-dot,.control-invoice-totals>div,.modal .payment-history li) {background:var(--soft);border-color:var(--line);color:var(--ink)}
+html body :is(.modal .upload-zone,.modal .upload-zone:focus-within) {border-color:var(--edge)}
+html body .modal .upload-zone:focus-within {outline:3px solid var(--focus)}
+html body :is(.modal .settlement-list strong,.modal .upload-zone strong,.modal .amount-summary strong,.modal .control-invoice-totals strong,.history-event strong,.audit-list strong,.payment-history strong) {color:var(--ink)}
+html:root body :is(.modal .settlement-list small,.modal .amount-summary span,.modal .upload-zone>span:last-of-type,.control-invoice-totals span,.panel .history-event>div,.history-event code,.panel .audit-list small,.app-shell .bank-reference-label,.app-shell .bank-reference-note,.app-shell .bank-next-check,.app-shell .cell-note,.app-shell .list-pagination-count,.modal .segmented button:not(.selected)) {color:var(--muted);font-size:12px;line-height:1.55}
+html body .modal .segmented .selected {background:#2455d9;color:#fff;border-color:#2455d9;font-size:12px}
+html body .modal .upload-zone:hover {background:var(--soft);border-color:var(--blue)}
+html body .modal .settlement-list .reversed {opacity:1}
+html body .bank-payment-card :is(.bank-reference-label,.bank-reference-note,.bank-next-check,.cell-note) {color:var(--muted)}
+html body .sidebar .sidebar-bottom {background-color:transparent!important}
+html body .onboarding-shell .onboarding-steps [aria-current=step],html body .onboarding-shell .onboarding-steps [aria-current=step] span {color:var(--blue);border-color:var(--blue)}
+html body #onboarding-content:focus-visible {outline-offset:4px}

@@ -1,6 +1,6 @@
 // Real browser, API and storage. No provider traffic, no API response intercepts.
 import assert from 'node:assert/strict';
-import {mkdirSync,writeFileSync} from 'node:fs';
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {resolve,join} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {chromium} from 'playwright';
@@ -773,7 +773,10 @@ async function run(runtime,service,role){
     }
   }
   try{
-    if(!sites||role==='owner')await lifecycle();
+    if(!sites||role==='owner'){
+      await lifecycle();
+      if(process.env.MG_E2E_AXE==='1')await auditLoaded();
+    }
     await go(supplier);
     if(role==='viewer')await check('Skrivskydd','Faktura kan inte registreras av en läsare, revision oförändrad.',async()=>{
       const {revision}=await api('state');
@@ -884,6 +887,41 @@ async function run(runtime,service,role){
     }
   }
   await page.context().tracing.stop(errors.length>beforeErrors?{path:join(output,'failure-'+runtime+'-'+role+'.zip')}:{});
+  async function auditLoaded(){
+    step='Tillgänglighet med sparade underlag';
+    const axe=readFileSync(resolve('sites/node_modules/axe-core/axe.min.js'),'utf8');
+    const report={};
+    const scan=async id=>{
+      await page.evaluate(()=>document.fonts.ready);
+      const data=await page.evaluate(async()=>{
+        const result=await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}});
+        return result.violations.flatMap(r=>r.nodes.map(n=>[r.id,n.target.join(' '),n.failureSummary.slice(0,200)]));
+      });
+      report[runtime+'-'+id]=data;
+      writeFileSync(join(output,'rich-'+runtime+'.json'),JSON.stringify(report));
+      assert.deepEqual(data,[],id);
+    };
+    for(const mode of ['light','dark']){
+      await page.emulateMedia({colorScheme:mode,reducedMotion:'reduce'});
+      for(const v of (sites?['overview','bank','review','payable','settings','documents','history']:['overview','bank','review','suppliers','settings','history'])){
+        await go(v);
+        await page.evaluate(axe+'\n;void 0;');
+        await scan(mode+'-'+v);
+        if(v==='overview'){
+          await button('Utseende').click();await scan(mode+'-preferences');await page.keyboard.press('Escape');
+        }
+        if(v===supplier){
+          const invoice=sites?button('Öppna faktura 0606'):page.locator('[data-invoice]').first();
+          await invoice.click();await dialog.waitFor();await scan(mode+'-detail');
+          await page.screenshot({path:join(output,runtime+'-'+mode+'-detail.png')});
+          await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+          await (sites?button('Ny faktura'):page.locator('[data-action=new-invoice]').first()).click();await dialog.waitFor();await scan(mode+'-form');
+          await page.screenshot({path:join(output,runtime+'-'+mode+'-form.png')});
+        }
+      }
+    }
+    await page.emulateMedia({colorScheme:reduced?'dark':'light',reducedMotion:reduced?'reduce':'no-preference'});
+  }
   await page.close();
 }
 
