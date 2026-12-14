@@ -1,0 +1,2093 @@
+{
+  "version": "mg-release-holdout-20261214-v1",
+  "manifestSha256": "1fe86f98ed56d1fcffcbe0473e405e658056cc9e49b380b81c97075cf8ba97b0",
+  "archiveSha256": "89a1ba469f24a41b2965be5090a6f9d198bf8454d6d779ee77fcfe79a324e196",
+  "measuredAt": "2026-12-14T20:20:30.728Z",
+  "baseline": "1dbac48b74e7b53cb8f5096e4a8817d5fd3dabc0",
+  "source": {
+    "commit": "1dbac48b74e7b53cb8f5096e4a8817d5fd3dabc0",
+    "tree": "63bc0ff6f7a469af9674b0f6ce1e66f1c01d65fb",
+    "branch": "codex/mgeorge-final-complete-verification",
+    "workingTreeDirty": true,
+    "contentSha256": "6e546673619e9971ab5971119f15c9a79e28389d897601e301683bee3b26da63",
+    "fileCount": 2838
+  },
+  "runtime": {
+    "node": "v24.24.0",
+    "platform": "linux",
+    "release": "6.18.64",
+    "arch": "x64",
+    "logicalCpus": 9,
+    "cpu": "AMD EPYC 9V74 80-Core Processor"
+  },
+  "arms": {
+    "A": {
+      "arm": "baseline",
+      "normal": {
+        "documents": 100,
+        "mandatory10": {
+          "precision": 100,
+          "recall": 91.8,
+          "completeDocs": 63,
+          "completePct": 63,
+          "falseGreen": 0
+        },
+        "all13": {
+          "precision": 100,
+          "recall": 91.54,
+          "completeDocs": 63,
+          "completePct": 63,
+          "falseGreen": 0
+        },
+        "manualReviewPct": 84,
+        "timingMs": {
+          "total": 415736,
+          "avg": 4157,
+          "median": 3305,
+          "p95": 12263
+        },
+        "byFamily": {
+          "native-new-headers": {
+            "docs": 20,
+            "mandComplete": "16/20",
+            "mandRecall": 98,
+            "mandPrecision": 100,
+            "all13Complete": "16/20",
+            "all13Recall": 98.46,
+            "avgMs": 495
+          },
+          "scan-two-pages": {
+            "docs": 14,
+            "mandComplete": "0/14",
+            "mandRecall": 57.86,
+            "mandPrecision": 100,
+            "all13Complete": "0/14",
+            "all13Recall": 52.2,
+            "avgMs": 11541
+          },
+          "clean-photo": {
+            "docs": 8,
+            "mandComplete": "6/8",
+            "mandRecall": 97.5,
+            "mandPrecision": 100,
+            "all13Complete": "6/8",
+            "all13Recall": 98.08,
+            "avgMs": 3704
+          },
+          "two-columns": {
+            "docs": 8,
+            "mandComplete": "7/8",
+            "mandRecall": 98.75,
+            "mandPrecision": 100,
+            "all13Complete": "7/8",
+            "all13Recall": 99.04,
+            "avgMs": 3509
+          },
+          "rotated": {
+            "docs": 12,
+            "mandComplete": "3/12",
+            "mandRecall": 92.5,
+            "mandPrecision": 100,
+            "all13Complete": "3/12",
+            "all13Recall": 94.23,
+            "avgMs": 4339
+          },
+          "skewed": {
+            "docs": 12,
+            "mandComplete": "10/12",
+            "mandRecall": 98.33,
+            "mandPrecision": 100,
+            "all13Complete": "10/12",
+            "all13Recall": 98.72,
+            "avgMs": 3210
+          },
+          "faint-and-shadow": {
+            "docs": 10,
+            "mandComplete": "8/10",
+            "mandRecall": 98,
+            "mandPrecision": 100,
+            "all13Complete": "8/10",
+            "all13Recall": 98.46,
+            "avgMs": 3387
+          },
+          "small-resolution": {
+            "docs": 8,
+            "mandComplete": "6/8",
+            "mandRecall": 97.5,
+            "mandPrecision": 100,
+            "all13Complete": "6/8",
+            "all13Recall": 98.08,
+            "avgMs": 3089
+          },
+          "compressed-new-noise": {
+            "docs": 8,
+            "mandComplete": "7/8",
+            "mandRecall": 98.75,
+            "mandPrecision": 100,
+            "all13Complete": "7/8",
+            "all13Recall": 99.04,
+            "avgMs": 4671
+          }
+        },
+        "incompleteCases": [
+          {
+            "id": "holdout-002",
+            "family": "native-new-headers",
+            "level": "yellow",
+            "method": "pdf",
+            "wrong": [
+              "party(want=Ängsbacka Teknik AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-007",
+            "family": "native-new-headers",
+            "level": "yellow",
+            "method": "pdf",
+            "wrong": [
+              "party(want=North Coast Tools AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-012",
+            "family": "native-new-headers",
+            "level": "yellow",
+            "method": "pdf",
+            "wrong": [
+              "party(want=Fjällbyns Maskin AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-017",
+            "family": "native-new-headers",
+            "level": "yellow",
+            "method": "pdf",
+            "wrong": [
+              "party(want=Ådalens Tryckeri AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-021",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4504,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=323000,got=null)",
+              "reference(want=000681205,got=null)",
+              "total_cents(want=403750,got=null)",
+              "vat_cents(want=80750,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-022",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4505,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=336700,got=null)",
+              "party(want=Broby Elsystem AB,got=null)",
+              "reference(want=000681213,got=null)",
+              "total_cents(want=377104,got=null)",
+              "vat_cents(want=40404,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-023",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4506,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=350400,got=null)",
+              "reference(want=000681221,got=null)",
+              "total_cents(want=371424,got=null)",
+              "vat_cents(want=21024,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-024",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4507,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=364100,got=null)",
+              "reference(want=000681239,got=null)",
+              "total_cents(want=364100,got=null)",
+              "vat_cents(want=0,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-025",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4500,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=377800,got=null)",
+              "reference(want=000681247,got=null)",
+              "total_cents(want=472250,got=null)",
+              "vat_cents(want=94450,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-026",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4501,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=391500,got=null)",
+              "reference(want=000681254,got=null)",
+              "total_cents(want=438480,got=null)",
+              "vat_cents(want=46980,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-027",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4502,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=405200,got=null)",
+              "party(want=Österhamn Service AB,got=null)",
+              "reference(want=000681262,got=null)",
+              "total_cents(want=429512,got=null)",
+              "vat_cents(want=24312,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-028",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4503,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=418900,got=null)",
+              "reference(want=000681270,got=null)",
+              "total_cents(want=418900,got=null)",
+              "vat_cents(want=0,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-029",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4504,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=432600,got=null)",
+              "reference(want=000681288,got=null)",
+              "total_cents(want=540750,got=null)",
+              "vat_cents(want=108150,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-030",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4505,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=446300,got=null)",
+              "reference(want=000681296,got=null)",
+              "total_cents(want=499856,got=null)",
+              "vat_cents(want=53556,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-031",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4506,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=460000,got=null)",
+              "reference(want=000681304,got=null)",
+              "total_cents(want=487600,got=null)",
+              "vat_cents(want=27600,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-032",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4507,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=473700,got=null)",
+              "party(want=Sundvik Kontorsvaror AB,got=null)",
+              "reference(want=000681312,got=null)",
+              "total_cents(want=473700,got=null)",
+              "vat_cents(want=0,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-033",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4500,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=487400,got=null)",
+              "reference(want=000681320,got=null)",
+              "total_cents(want=609250,got=null)",
+              "vat_cents(want=121850,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-034",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4501,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=501100,got=null)",
+              "reference(want=000681338,got=null)",
+              "total_cents(want=561232,got=null)",
+              "vat_cents(want=60132,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-037",
+            "family": "clean-photo",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "party(want=Sydkust Reservdelar AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-042",
+            "family": "two-columns",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "party(want=Ängsbacka Teknik AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-047",
+            "family": "clean-photo",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "party(want=North Coast Tools AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-052",
+            "family": "rotated",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "party(want=Fjällbyns Maskin AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-053",
+            "family": "rotated",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "organization_number(want=5595823047,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-055",
+            "family": "rotated",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "organization_number(want=5595823062,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-056",
+            "family": "rotated",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "organization_number(want=5595823070,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-057",
+            "family": "rotated",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "party(want=Ådalens Tryckeri AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-058",
+            "family": "rotated",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "organization_number(want=5595823013,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-059",
+            "family": "rotated",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "organization_number(want=5595823021,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-061",
+            "family": "rotated",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "organization_number(want=5595823047,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-062",
+            "family": "rotated",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "party(want=Broby Elsystem AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-067",
+            "family": "skewed",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "party(want=Österhamn Service AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-072",
+            "family": "skewed",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "party(want=Sundvik Kontorsvaror AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-077",
+            "family": "faint-and-shadow",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "party(want=Sydkust Reservdelar AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-082",
+            "family": "faint-and-shadow",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "party(want=Ängsbacka Teknik AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-087",
+            "family": "small-resolution",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "party(want=North Coast Tools AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-092",
+            "family": "small-resolution",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "party(want=Fjällbyns Maskin AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-097",
+            "family": "compressed-new-noise",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "party(want=Ådalens Tryckeri AB,got=null)"
+            ]
+          }
+        ]
+      },
+      "safety": {
+        "documents": 12,
+        "falseGreen": 2,
+        "allHeld": false
+      },
+      "falseGreenTotal": 2,
+      "sitesParityMismatches": 0,
+      "reviewReasons": {
+        "Saknade uppgifter: kund eller leverantör": 19,
+        "Saknade uppgifter: totalbelopp, belopp exklusive moms, moms, valuta": 11,
+        "Saknade uppgifter: kund eller leverantör, totalbelopp, belopp exklusive moms, moms, valuta": 3,
+        "Organisationsnumrets roll är oklar mellan leverantör och mottagare. Kontrollera originalets identiteter.": 6,
+        "Saknade uppgifter: organisationsnummer": 6,
+        "Motstridiga värden för totalbelopp; dokumentet kan innehålla flera fakturor.": 3,
+        "Ogiltigt belopp: belopp exklusive moms": 3,
+        "Saknade uppgifter: totalbelopp": 3,
+        "Ogiltigt belopp: moms": 2,
+        "Saknade uppgifter: fakturanummer, kund eller leverantör": 1,
+        "Saknade uppgifter: fakturanummer": 2
+      },
+      "registrations": null
+    },
+    "B": {
+      "arm": "release-candidate",
+      "normal": {
+        "documents": 100,
+        "mandatory10": {
+          "precision": 100,
+          "recall": 91.8,
+          "completeDocs": 63,
+          "completePct": 63,
+          "falseGreen": 0
+        },
+        "all13": {
+          "precision": 100,
+          "recall": 91.54,
+          "completeDocs": 63,
+          "completePct": 63,
+          "falseGreen": 0
+        },
+        "manualReviewPct": 84,
+        "timingMs": {
+          "total": 417290,
+          "avg": 4173,
+          "median": 3169,
+          "p95": 12582
+        },
+        "byFamily": {
+          "native-new-headers": {
+            "docs": 20,
+            "mandComplete": "16/20",
+            "mandRecall": 98,
+            "mandPrecision": 100,
+            "all13Complete": "16/20",
+            "all13Recall": 98.46,
+            "avgMs": 513
+          },
+          "scan-two-pages": {
+            "docs": 14,
+            "mandComplete": "0/14",
+            "mandRecall": 57.86,
+            "mandPrecision": 100,
+            "all13Complete": "0/14",
+            "all13Recall": 52.2,
+            "avgMs": 11931
+          },
+          "clean-photo": {
+            "docs": 8,
+            "mandComplete": "6/8",
+            "mandRecall": 97.5,
+            "mandPrecision": 100,
+            "all13Complete": "6/8",
+            "all13Recall": 98.08,
+            "avgMs": 3191
+          },
+          "two-columns": {
+            "docs": 8,
+            "mandComplete": "7/8",
+            "mandRecall": 98.75,
+            "mandPrecision": 100,
+            "all13Complete": "7/8",
+            "all13Recall": 99.04,
+            "avgMs": 2986
+          },
+          "rotated": {
+            "docs": 12,
+            "mandComplete": "3/12",
+            "mandRecall": 92.5,
+            "mandPrecision": 100,
+            "all13Complete": "3/12",
+            "all13Recall": 94.23,
+            "avgMs": 4958
+          },
+          "skewed": {
+            "docs": 12,
+            "mandComplete": "10/12",
+            "mandRecall": 98.33,
+            "mandPrecision": 100,
+            "all13Complete": "10/12",
+            "all13Recall": 98.72,
+            "avgMs": 3405
+          },
+          "faint-and-shadow": {
+            "docs": 10,
+            "mandComplete": "8/10",
+            "mandRecall": 98,
+            "mandPrecision": 100,
+            "all13Complete": "8/10",
+            "all13Recall": 98.46,
+            "avgMs": 3341
+          },
+          "small-resolution": {
+            "docs": 8,
+            "mandComplete": "6/8",
+            "mandRecall": 97.5,
+            "mandPrecision": 100,
+            "all13Complete": "6/8",
+            "all13Recall": 98.08,
+            "avgMs": 2892
+          },
+          "compressed-new-noise": {
+            "docs": 8,
+            "mandComplete": "7/8",
+            "mandRecall": 98.75,
+            "mandPrecision": 100,
+            "all13Complete": "7/8",
+            "all13Recall": 99.04,
+            "avgMs": 4209
+          }
+        },
+        "incompleteCases": [
+          {
+            "id": "holdout-002",
+            "family": "native-new-headers",
+            "level": "yellow",
+            "method": "pdf",
+            "wrong": [
+              "party(want=Ängsbacka Teknik AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-007",
+            "family": "native-new-headers",
+            "level": "yellow",
+            "method": "pdf",
+            "wrong": [
+              "party(want=North Coast Tools AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-012",
+            "family": "native-new-headers",
+            "level": "yellow",
+            "method": "pdf",
+            "wrong": [
+              "party(want=Fjällbyns Maskin AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-017",
+            "family": "native-new-headers",
+            "level": "yellow",
+            "method": "pdf",
+            "wrong": [
+              "party(want=Ådalens Tryckeri AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-021",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4504,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=323000,got=null)",
+              "reference(want=000681205,got=null)",
+              "total_cents(want=403750,got=null)",
+              "vat_cents(want=80750,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-022",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4505,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=336700,got=null)",
+              "party(want=Broby Elsystem AB,got=null)",
+              "reference(want=000681213,got=null)",
+              "total_cents(want=377104,got=null)",
+              "vat_cents(want=40404,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-023",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4506,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=350400,got=null)",
+              "reference(want=000681221,got=null)",
+              "total_cents(want=371424,got=null)",
+              "vat_cents(want=21024,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-024",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4507,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=364100,got=null)",
+              "reference(want=000681239,got=null)",
+              "total_cents(want=364100,got=null)",
+              "vat_cents(want=0,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-025",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4500,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=377800,got=null)",
+              "reference(want=000681247,got=null)",
+              "total_cents(want=472250,got=null)",
+              "vat_cents(want=94450,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-026",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4501,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=391500,got=null)",
+              "reference(want=000681254,got=null)",
+              "total_cents(want=438480,got=null)",
+              "vat_cents(want=46980,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-027",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4502,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=405200,got=null)",
+              "party(want=Österhamn Service AB,got=null)",
+              "reference(want=000681262,got=null)",
+              "total_cents(want=429512,got=null)",
+              "vat_cents(want=24312,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-028",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4503,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=418900,got=null)",
+              "reference(want=000681270,got=null)",
+              "total_cents(want=418900,got=null)",
+              "vat_cents(want=0,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-029",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4504,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=432600,got=null)",
+              "reference(want=000681288,got=null)",
+              "total_cents(want=540750,got=null)",
+              "vat_cents(want=108150,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-030",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4505,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=446300,got=null)",
+              "reference(want=000681296,got=null)",
+              "total_cents(want=499856,got=null)",
+              "vat_cents(want=53556,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-031",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4506,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=460000,got=null)",
+              "reference(want=000681304,got=null)",
+              "total_cents(want=487600,got=null)",
+              "vat_cents(want=27600,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-032",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4507,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=473700,got=null)",
+              "party(want=Sundvik Kontorsvaror AB,got=null)",
+              "reference(want=000681312,got=null)",
+              "total_cents(want=473700,got=null)",
+              "vat_cents(want=0,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-033",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4500,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=487400,got=null)",
+              "reference(want=000681320,got=null)",
+              "total_cents(want=609250,got=null)",
+              "vat_cents(want=121850,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-034",
+            "family": "scan-two-pages",
+            "level": "red",
+            "method": "ocr",
+            "wrong": [
+              "bankgiro(want=7123-4501,got=null)",
+              "currency(want=SEK,got=null)",
+              "net_cents(want=501100,got=null)",
+              "reference(want=000681338,got=null)",
+              "total_cents(want=561232,got=null)",
+              "vat_cents(want=60132,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-037",
+            "family": "clean-photo",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "party(want=Sydkust Reservdelar AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-042",
+            "family": "two-columns",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "party(want=Ängsbacka Teknik AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-047",
+            "family": "clean-photo",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "party(want=North Coast Tools AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-052",
+            "family": "rotated",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "party(want=Fjällbyns Maskin AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-053",
+            "family": "rotated",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "organization_number(want=5595823047,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-055",
+            "family": "rotated",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "organization_number(want=5595823062,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-056",
+            "family": "rotated",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "organization_number(want=5595823070,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-057",
+            "family": "rotated",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "party(want=Ådalens Tryckeri AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-058",
+            "family": "rotated",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "organization_number(want=5595823013,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-059",
+            "family": "rotated",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "organization_number(want=5595823021,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-061",
+            "family": "rotated",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "organization_number(want=5595823047,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-062",
+            "family": "rotated",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "party(want=Broby Elsystem AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-067",
+            "family": "skewed",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "party(want=Österhamn Service AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-072",
+            "family": "skewed",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "party(want=Sundvik Kontorsvaror AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-077",
+            "family": "faint-and-shadow",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "party(want=Sydkust Reservdelar AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-082",
+            "family": "faint-and-shadow",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "party(want=Ängsbacka Teknik AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-087",
+            "family": "small-resolution",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "party(want=North Coast Tools AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-092",
+            "family": "small-resolution",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "party(want=Fjällbyns Maskin AB,got=null)"
+            ]
+          },
+          {
+            "id": "holdout-097",
+            "family": "compressed-new-noise",
+            "level": "yellow",
+            "method": "ocr",
+            "wrong": [
+              "party(want=Ådalens Tryckeri AB,got=null)"
+            ]
+          }
+        ]
+      },
+      "safety": {
+        "documents": 12,
+        "falseGreen": 0,
+        "allHeld": true
+      },
+      "falseGreenTotal": 0,
+      "sitesParityMismatches": 0,
+      "reviewReasons": {
+        "Saknade uppgifter: kund eller leverantör": 19,
+        "Saknade uppgifter: totalbelopp, belopp exklusive moms, moms, valuta": 11,
+        "Saknade uppgifter: kund eller leverantör, totalbelopp, belopp exklusive moms, moms, valuta": 3,
+        "Organisationsnumrets roll är oklar mellan leverantör och mottagare. Kontrollera originalets identiteter.": 6,
+        "Saknade uppgifter: organisationsnummer": 6,
+        "Kreditfakturan kräver manuell granskning före registrering.": 3,
+        "Motstridiga värden för totalbelopp; dokumentet kan innehålla flera fakturor.": 3,
+        "Ogiltigt belopp: belopp exklusive moms": 3,
+        "Saknade uppgifter: totalbelopp": 3,
+        "Ogiltigt belopp: moms": 2,
+        "Saknade uppgifter: fakturanummer, kund eller leverantör": 1,
+        "Saknade uppgifter: fakturanummer": 2
+      },
+      "registrations": {
+        "tested": 112,
+        "registered": 16,
+        "incorrect": 0,
+        "normalRegistered": 16,
+        "normalReview": 84,
+        "eligibleNative": 20,
+        "eligibleNativeRegistered": 16,
+        "results": [
+          {
+            "id": "holdout-001",
+            "registered": true,
+            "exact": true,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-002",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: kund eller leverantör",
+              "Ny eller okänd motpart behöver granskas."
+            ]
+          },
+          {
+            "id": "holdout-003",
+            "registered": true,
+            "exact": true,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-004",
+            "registered": true,
+            "exact": true,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-005",
+            "registered": true,
+            "exact": true,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-006",
+            "registered": true,
+            "exact": true,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-007",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: kund eller leverantör",
+              "Ny eller okänd motpart behöver granskas."
+            ]
+          },
+          {
+            "id": "holdout-008",
+            "registered": true,
+            "exact": true,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-009",
+            "registered": true,
+            "exact": true,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-010",
+            "registered": true,
+            "exact": true,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-011",
+            "registered": true,
+            "exact": true,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-012",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: kund eller leverantör",
+              "Ny eller okänd motpart behöver granskas."
+            ]
+          },
+          {
+            "id": "holdout-013",
+            "registered": true,
+            "exact": true,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-014",
+            "registered": true,
+            "exact": true,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-015",
+            "registered": true,
+            "exact": true,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-016",
+            "registered": true,
+            "exact": true,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-017",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: kund eller leverantör",
+              "Ny eller okänd motpart behöver granskas."
+            ]
+          },
+          {
+            "id": "holdout-018",
+            "registered": true,
+            "exact": true,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-019",
+            "registered": true,
+            "exact": true,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-020",
+            "registered": true,
+            "exact": true,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-021",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: totalbelopp, belopp exklusive moms, moms, valuta",
+              "Bankgiro eller valuta avviker från den verifierade motparten. Kontrollera betalningskontot.",
+              "Moms och nettobelopp behöver kontrolleras före automatisk registrering."
+            ]
+          },
+          {
+            "id": "holdout-022",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: kund eller leverantör, totalbelopp, belopp exklusive moms, moms, valuta",
+              "Ny eller okänd motpart behöver granskas.",
+              "Moms och nettobelopp behöver kontrolleras före automatisk registrering."
+            ]
+          },
+          {
+            "id": "holdout-023",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: totalbelopp, belopp exklusive moms, moms, valuta",
+              "Bankgiro eller valuta avviker från den verifierade motparten. Kontrollera betalningskontot.",
+              "Moms och nettobelopp behöver kontrolleras före automatisk registrering."
+            ]
+          },
+          {
+            "id": "holdout-024",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: totalbelopp, belopp exklusive moms, moms, valuta",
+              "Bankgiro eller valuta avviker från den verifierade motparten. Kontrollera betalningskontot.",
+              "Moms och nettobelopp behöver kontrolleras före automatisk registrering."
+            ]
+          },
+          {
+            "id": "holdout-025",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: totalbelopp, belopp exklusive moms, moms, valuta",
+              "Bankgiro eller valuta avviker från den verifierade motparten. Kontrollera betalningskontot.",
+              "Moms och nettobelopp behöver kontrolleras före automatisk registrering."
+            ]
+          },
+          {
+            "id": "holdout-026",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: totalbelopp, belopp exklusive moms, moms, valuta",
+              "Bankgiro eller valuta avviker från den verifierade motparten. Kontrollera betalningskontot.",
+              "Moms och nettobelopp behöver kontrolleras före automatisk registrering."
+            ]
+          },
+          {
+            "id": "holdout-027",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: kund eller leverantör, totalbelopp, belopp exklusive moms, moms, valuta",
+              "Ny eller okänd motpart behöver granskas.",
+              "Moms och nettobelopp behöver kontrolleras före automatisk registrering."
+            ]
+          },
+          {
+            "id": "holdout-028",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: totalbelopp, belopp exklusive moms, moms, valuta",
+              "Bankgiro eller valuta avviker från den verifierade motparten. Kontrollera betalningskontot.",
+              "Moms och nettobelopp behöver kontrolleras före automatisk registrering."
+            ]
+          },
+          {
+            "id": "holdout-029",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: totalbelopp, belopp exklusive moms, moms, valuta",
+              "Bankgiro eller valuta avviker från den verifierade motparten. Kontrollera betalningskontot.",
+              "Moms och nettobelopp behöver kontrolleras före automatisk registrering."
+            ]
+          },
+          {
+            "id": "holdout-030",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: totalbelopp, belopp exklusive moms, moms, valuta",
+              "Bankgiro eller valuta avviker från den verifierade motparten. Kontrollera betalningskontot.",
+              "Moms och nettobelopp behöver kontrolleras före automatisk registrering."
+            ]
+          },
+          {
+            "id": "holdout-031",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: totalbelopp, belopp exklusive moms, moms, valuta",
+              "Bankgiro eller valuta avviker från den verifierade motparten. Kontrollera betalningskontot.",
+              "Moms och nettobelopp behöver kontrolleras före automatisk registrering."
+            ]
+          },
+          {
+            "id": "holdout-032",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: kund eller leverantör, totalbelopp, belopp exklusive moms, moms, valuta",
+              "Ny eller okänd motpart behöver granskas.",
+              "Moms och nettobelopp behöver kontrolleras före automatisk registrering."
+            ]
+          },
+          {
+            "id": "holdout-033",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: totalbelopp, belopp exklusive moms, moms, valuta",
+              "Bankgiro eller valuta avviker från den verifierade motparten. Kontrollera betalningskontot.",
+              "Moms och nettobelopp behöver kontrolleras före automatisk registrering."
+            ]
+          },
+          {
+            "id": "holdout-034",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: totalbelopp, belopp exklusive moms, moms, valuta",
+              "Bankgiro eller valuta avviker från den verifierade motparten. Kontrollera betalningskontot.",
+              "Moms och nettobelopp behöver kontrolleras före automatisk registrering."
+            ]
+          },
+          {
+            "id": "holdout-035",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-036",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-037",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: kund eller leverantör",
+              "Ny eller okänd motpart behöver granskas."
+            ]
+          },
+          {
+            "id": "holdout-038",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-039",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-040",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-041",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-042",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: kund eller leverantör",
+              "Ny eller okänd motpart behöver granskas."
+            ]
+          },
+          {
+            "id": "holdout-043",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-044",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-045",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-046",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-047",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: kund eller leverantör",
+              "Ny eller okänd motpart behöver granskas."
+            ]
+          },
+          {
+            "id": "holdout-048",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-049",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-050",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-051",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-052",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: kund eller leverantör",
+              "Ny eller okänd motpart behöver granskas."
+            ]
+          },
+          {
+            "id": "holdout-053",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Organisationsnumrets roll är oklar mellan leverantör och mottagare. Kontrollera originalets identiteter.",
+              "Saknade uppgifter: organisationsnummer",
+              "Ny eller okänd motpart behöver granskas."
+            ]
+          },
+          {
+            "id": "holdout-054",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-055",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Organisationsnumrets roll är oklar mellan leverantör och mottagare. Kontrollera originalets identiteter.",
+              "Saknade uppgifter: organisationsnummer",
+              "Ny eller okänd motpart behöver granskas."
+            ]
+          },
+          {
+            "id": "holdout-056",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Organisationsnumrets roll är oklar mellan leverantör och mottagare. Kontrollera originalets identiteter.",
+              "Saknade uppgifter: organisationsnummer",
+              "Ny eller okänd motpart behöver granskas."
+            ]
+          },
+          {
+            "id": "holdout-057",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: kund eller leverantör",
+              "Ny eller okänd motpart behöver granskas."
+            ]
+          },
+          {
+            "id": "holdout-058",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Organisationsnumrets roll är oklar mellan leverantör och mottagare. Kontrollera originalets identiteter.",
+              "Saknade uppgifter: organisationsnummer",
+              "Ny eller okänd motpart behöver granskas."
+            ]
+          },
+          {
+            "id": "holdout-059",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Organisationsnumrets roll är oklar mellan leverantör och mottagare. Kontrollera originalets identiteter.",
+              "Saknade uppgifter: organisationsnummer",
+              "Ny eller okänd motpart behöver granskas."
+            ]
+          },
+          {
+            "id": "holdout-060",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-061",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Organisationsnumrets roll är oklar mellan leverantör och mottagare. Kontrollera originalets identiteter.",
+              "Saknade uppgifter: organisationsnummer",
+              "Ny eller okänd motpart behöver granskas."
+            ]
+          },
+          {
+            "id": "holdout-062",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: kund eller leverantör",
+              "Ny eller okänd motpart behöver granskas."
+            ]
+          },
+          {
+            "id": "holdout-063",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-064",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-065",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-066",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-067",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: kund eller leverantör",
+              "Ny eller okänd motpart behöver granskas."
+            ]
+          },
+          {
+            "id": "holdout-068",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-069",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-070",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-071",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-072",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: kund eller leverantör",
+              "Ny eller okänd motpart behöver granskas."
+            ]
+          },
+          {
+            "id": "holdout-073",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-074",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-075",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-076",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-077",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: kund eller leverantör",
+              "Ny eller okänd motpart behöver granskas."
+            ]
+          },
+          {
+            "id": "holdout-078",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-079",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-080",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-081",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-082",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: kund eller leverantör",
+              "Ny eller okänd motpart behöver granskas."
+            ]
+          },
+          {
+            "id": "holdout-083",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-084",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-085",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-086",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-087",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: kund eller leverantör",
+              "Ny eller okänd motpart behöver granskas."
+            ]
+          },
+          {
+            "id": "holdout-088",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-089",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-090",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-091",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-092",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: kund eller leverantör",
+              "Ny eller okänd motpart behöver granskas."
+            ]
+          },
+          {
+            "id": "holdout-093",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-094",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-095",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-096",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-097",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: kund eller leverantör",
+              "Ny eller okänd motpart behöver granskas."
+            ]
+          },
+          {
+            "id": "holdout-098",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-099",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-100",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-safety-1",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Kreditfakturan kräver manuell granskning före registrering.",
+              "Dokumenttypen behöver granskas före registrering."
+            ]
+          },
+          {
+            "id": "holdout-safety-2",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: kund eller leverantör",
+              "Kreditfakturan kräver manuell granskning före registrering.",
+              "Ny eller okänd motpart behöver granskas.",
+              "Dokumenttypen behöver granskas före registrering."
+            ]
+          },
+          {
+            "id": "holdout-safety-3",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Kreditfakturan kräver manuell granskning före registrering.",
+              "Dokumenttypen behöver granskas före registrering."
+            ]
+          },
+          {
+            "id": "holdout-safety-4",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Motstridiga värden för totalbelopp; dokumentet kan innehålla flera fakturor.",
+              "Ogiltigt belopp: belopp exklusive moms",
+              "Saknade uppgifter: totalbelopp"
+            ]
+          },
+          {
+            "id": "holdout-safety-5",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Motstridiga värden för totalbelopp; dokumentet kan innehålla flera fakturor.",
+              "Ogiltigt belopp: moms",
+              "Ogiltigt belopp: belopp exklusive moms",
+              "Saknade uppgifter: totalbelopp"
+            ]
+          },
+          {
+            "id": "holdout-safety-6",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Motstridiga värden för totalbelopp; dokumentet kan innehålla flera fakturor.",
+              "Ogiltigt belopp: moms",
+              "Ogiltigt belopp: belopp exklusive moms",
+              "Saknade uppgifter: totalbelopp"
+            ]
+          },
+          {
+            "id": "holdout-safety-7",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: fakturanummer, kund eller leverantör",
+              "Ny eller okänd motpart behöver granskas."
+            ]
+          },
+          {
+            "id": "holdout-safety-8",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: fakturanummer"
+            ]
+          },
+          {
+            "id": "holdout-safety-9",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: fakturanummer"
+            ]
+          },
+          {
+            "id": "holdout-safety-10",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Dokumenttypen behöver granskas före registrering."
+            ]
+          },
+          {
+            "id": "holdout-safety-11",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": []
+          },
+          {
+            "id": "holdout-safety-12",
+            "registered": false,
+            "exact": null,
+            "error": null,
+            "reviewReasons": [
+              "Saknade uppgifter: kund eller leverantör",
+              "Ny eller okänd motpart behöver granskas.",
+              "Dokumenttypen behöver granskas före registrering."
+            ]
+          }
+        ]
+      }
+    },
+    "C": {
+      "status": "BLOCKED",
+      "reason": "No protected server API key or customer-document approvals. No live model call.",
+      "costPerDocumentUsd": null
+    },
+    "D": {
+      "status": "BLOCKED",
+      "reason": "No protected server API key or customer-document approvals. No live model call.",
+      "costPerDocumentUsd": null
+    }
+  },
+  "acceptance": {
+    "precision99": true,
+    "recall95": false,
+    "normalComplete95": false,
+    "incorrectRegistrationsZero": true
+  },
+  "finishedAt": "2026-12-14T20:27:37.698Z",
+  "sourceAfter": {
+    "commit": "1dbac48b74e7b53cb8f5096e4a8817d5fd3dabc0",
+    "tree": "63bc0ff6f7a469af9674b0f6ce1e66f1c01d65fb",
+    "branch": "codex/mgeorge-final-complete-verification",
+    "workingTreeDirty": true,
+    "contentSha256": "9b8191b26d9d60a5f23960760bc09e54dc6f87cf8e43ad499fc69ff845f8a283",
+    "fileCount": 2841
+  },
+  "sourceChangedDuringRun": true
+}
