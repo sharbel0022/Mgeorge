@@ -24,7 +24,8 @@ const originals=new Map();
 function session(actor){const value='synthetic-session-'+actor;db.prepare('INSERT OR REPLACE INTO sessions(id_hash,expires_at,principal) VALUES(?,?,?)').run(digest(value),Date.now()+600000,actor);return 'mg_session='+value;}
 function call(path,{actor='alice',method='GET',body,headers={}}={}){
  return new Promise((resolve,reject)=>{
-  const req=request(base+path,{method,headers:{Host:'company.example.test',Cookie:session(actor),...(body!==undefined?{'Content-Type':'application/json',Origin:process.env.APP_ORIGIN}:{}),...Object.fromEntries(new Headers(headers))}},res=>{
+  // Company setup can outlast an idle connection. Exercise each request once on a fresh socket.
+  const req=request(base+path,{agent:false,method,headers:{Host:'company.example.test',Cookie:session(actor),...(body!==undefined?{'Content-Type':'application/json',Origin:process.env.APP_ORIGIN}:{}),...Object.fromEntries(new Headers(headers))}},res=>{
    const chunks=[];res.on('data',chunk=>chunks.push(chunk));res.on('end',()=>{const bytes=Buffer.concat(chunks);let body;try{body=JSON.parse(bytes);}catch{body=bytes.toString();}resolve({status:res.statusCode,body,headers:res.headers});});
   });req.on('error',reject);req.end(body===undefined?undefined:JSON.stringify(body));
  });
