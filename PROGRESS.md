@@ -1,3 +1,12 @@
+## 2026-12-14 · Verifiering av Sites-beroenden
+
+GitHub godkände tester och bygge för `d3a63b7`. Den fulla kontrollen av Sites-beroenden stoppade leveransen. På samma applikationskod har den tidigare provade låsningen från [leveranskontrollen](docs/verification-2026-12-14/README.md) nu prövats med Next.js 16.4.5, Cloudflares Vite-plugin 1.72.2, Workers-typer 5.20261201.1 och Wrangler 4.171.0.
+
+- Nya låsta installationer, kontrollen av minimatch, typkontroll och produktionsbygge godkändes lokalt. Produktionsurvalet gav noll fynd. Full audit klarade den befintliga gränsen med sju måttliga fynd och inga höga eller kritiska. Ingen kontroll har stängts av.
+- Chromium klarade `quality:browser` och båda lägena i `quality:e2e`. Vardera läget gav 1 799 kontroller utan fel i 246 layouter. 360 av 360 skärmbilder före och efter paketbytet var identiska. 52 interaktionskontroller och 61 automatiska tillgänglighetsprov gav inga fel. Andra webbmotorer har inte körts om för paketbytet.
+- En export med Windows-radslut gav fel i ett byteprov och två skalskript i Linux. Kontrollera alltid Linux-bygget med Git-trädets LF. Två tester av Open Payments i Workers gav även varierande resultat vid parallell körning. Det separata provet av samma fil godkände samtliga 31 tester. I LF-kopian passerade 3 368 Node-tester och 5 965 Sites-tester, de senare med parallellitet 2. Inga tester hoppades över.
+- Kontrollera den nya committen i PR 72. Behåll befintlig Sites-installation tills företagsunderlag, bankens returadress och övriga driftkrav har kontrollerats. Paketändringen kan återställas separat utan att återställa anslutningskoden.
+
 ## 2026-12-14 · Anslutningar till Swedbank och Gmail
 
 Arbetsgrenen `codex/mgeorge-final-complete-verification` utgår här från `e79ee04`. Lokal Node, Sites-demo och det publicerade projektet har olika konfiguration och data. Lokal Node visar vilken inställning som behöver åtgärdas och länkar från den lokala förhandsvisningen till projektets ordinarie inloggning. Inga inloggningsuppgifter följer med länkarna.

@@ -1,3 +1,7 @@
+## 2026-12-14 · Kontroller efter byte av Sites-beroenden
+
+Bedömningen **264,5/330** kvarstår tills driften har verifierats. [Underlaget för beroendebytet](PROGRESS.md#2026-12-14--verifiering-av-sites-beroenden) visar godkänd lokal audit med samma krav. Säkerhet och kodkvalitet har ett starkare underlag. För produktion återstår bankens företagskontroll, slutlig driftsättning och uppföljning av hämtning och efterbehandling. Tidigare auditresultat nedan avser respektive tidigare låsfil.
+
 ## 2026-12-14 · Anslutningar och efterbehandling
 
 Bedömningen **264,5/330** är oförändrad. De berörda områdena för bank, Gmail, dokument, automation, säkerhet och gränssnitt behåller tidigare poäng. [Kontroller och återstående arbete](PROGRESS.md#2026-12-14--anslutningar-till-swedbank-och-gmail) omfattar lokala regressioner i båda applikationerna och separat kontroll av befintlig drift. En schemakörning med sparade bilagor räcker inte för att bekräfta hela efterbehandlingen. En godkänd bankläsning efter förnyelse, full Sites-audit och verifiering av den nya koden i drift återstår. Produktionskravet är fortsatt **FAILED**.
