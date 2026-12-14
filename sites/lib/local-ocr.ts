@@ -1,6 +1,6 @@
 import {reconstructPdfText,pdfPageNeedsOpticalText} from './pdf-text.js';
 import {ocrInputHash,collectOcrBankgiroPage,bindOcrBankgiroEvidence} from './ocr-bankgiro-evidence.js';
-import {reconstructOcrLayout} from './ocr-layout.js';
+import {recognizeInvoicePage,reconstructOcrLayout} from './ocr-layout.js';
 // Only same-origin language/core assets are loaded. Invoice bytes remain in the browser.
 export async function imageText(image:Blob|HTMLCanvasElement){
   const {createWorker,PSM}=await import('tesseract.js');
@@ -9,7 +9,7 @@ export async function imageText(image:Blob|HTMLCanvasElement){
     await worker.setParameters({tessedit_pageseg_mode:PSM.AUTO});
     const input=image instanceof HTMLCanvasElement?image.toDataURL('image/png'):image;
     const bytes=typeof input==='string'?Uint8Array.from(atob(input.slice(input.indexOf(',')+1)),char=>char.charCodeAt(0)):new Uint8Array(await input.arrayBuffer());
-    const inputSha256=ocrInputHash(bytes),{data}=await worker.recognize(input,{},{text:true,blocks:true});
+    const inputSha256=ocrInputHash(bytes),data=await recognizeInvoicePage(worker,input);
     const layout=reconstructOcrLayout(data.text,data.blocks),pageEvidence=collectOcrBankgiroPage(layout.text,layout.blocks,1);
     return {text:layout.text,ocr:true,confidence:data.confidence,inputSha256,pageEvidence,ocrEvidence:bindOcrBankgiroEvidence(inputSha256,layout.text,[pageEvidence])};
   }finally{await worker.terminate();}

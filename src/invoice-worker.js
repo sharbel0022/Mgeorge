@@ -5,7 +5,7 @@ import {createWorker,PSM} from 'tesseract.js';
 import {imageDimensions} from './image-dimensions.js';
 import {ocrRasterSize} from './ocr-raster-size.js';
 import {ocrInputHash,collectOcrBankgiroPage,bindOcrBankgiroEvidence} from '../sites/lib/ocr-bankgiro-evidence.js';
-import {reconstructOcrLayout} from '../sites/lib/ocr-layout.js';
+import {recognizeInvoicePage,reconstructOcrLayout} from '../sites/lib/ocr-layout.js';
 import {reconstructPdfText,pdfPageNeedsOpticalText} from './pdf-text.js';
 import {getDocument,OPS} from 'pdfjs-dist/legacy/build/pdf.mjs';
 
@@ -23,7 +23,7 @@ async function recognize(canvas,page=1){
     ocr=await createWorker('swe',1,{langPath:require('@tesseract.js-data/swe').langPath,cacheMethod:'none',logger:()=>{},errorHandler:()=>{}});
     await ocr.setParameters({tessedit_pageseg_mode:PSM.AUTO});
   }
-  const {data}=await ocr.recognize(canvas.toBuffer('image/png'),{},{text:true,blocks:true});
+  const data=await recognizeInvoicePage(ocr,canvas.toBuffer('image/png'));
   const layout=reconstructOcrLayout(data.text,data.blocks);
   return {text:layout.text,confidence:data.confidence,pageEvidence:collectOcrBankgiroPage(layout.text,layout.blocks,page)};
 }

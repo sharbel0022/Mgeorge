@@ -13,6 +13,22 @@ const complete=new RegExp('^'+labelSource+'[ \\t]*[:.#][ \\t]*\\S','iu');
 // Unknown explicit headings may block ownership, but never create a new
 // supported field or authorize a reconstruction of their own.
 const explicitStandalone=text=>/^(?=[^:]*\p{L})[^:\r\n]+:$/u.test(text);
+const headings=text=>text.split(/\r?\n/).filter(line=>complete.test(line.trim())||standalone.test(line.trim())).length;
+const hasLabel=new RegExp('(?:^|\\s)'+labelSource+'(?=[:.#\\s]|$)','iu');
+
+// AUTO sometimes reads a half-turned page as unrelated words. Retry once
+// only on a weak, unlabelled observation. Never splice words or evidence
+// from different passes, or discard an already identified field.
+export async function recognizeInvoicePage(worker,input){
+  const output={text:true,blocks:true};
+  const {data:first}=await worker.recognize(input,{},output);
+  const text=first.text;
+  if(!Number.isFinite(first.confidence)||first.confidence<0||first.confidence>=50||typeof text!=='string'||text.length>MAX_TEXT||
+     text.trim().length<30||hasLabel.test(text))return first;
+  const {data:turned}=await worker.recognize(input,{rotateRadians:Math.PI},output);
+  return Number.isFinite(turned.confidence)&&turned.confidence>=80&&turned.confidence<=100&&typeof turned.text==='string'&&
+    turned.text.length<=MAX_TEXT&&headings(turned.text)>=3?turned:first;
+}
 const tableHeader=text=>isInvoiceTableHeader(text)||/\b(?:benämning|beskrivning|description|artikelbeskrivning)\b/iu.test(text)&&/\b(?:antal|quantity|qty)\b/iu.test(text);
 const validBox=box=>object(box)&&['x0','y0','x1','y1'].every(key=>Number.isFinite(box[key])&&box[key]>=0&&box[key]<=12_000_000)&&box.x1>box.x0&&box.y1>box.y0;
 const union=words=>({x0:Math.min(...words.map(w=>w.bbox.x0)),y0:Math.min(...words.map(w=>w.bbox.y0)),x1:Math.max(...words.map(w=>w.bbox.x1)),y1:Math.max(...words.map(w=>w.bbox.y1))});
