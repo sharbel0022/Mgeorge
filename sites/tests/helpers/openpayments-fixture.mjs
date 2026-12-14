@@ -12,8 +12,12 @@ export const TX = { transactionId: 'transaction-lookup-1', entryReference: 'bank
 export const json = (value, status = 200, headers = {}) => new Response(status === 204 ? null : JSON.stringify(value), { status, headers: { 'content-type': 'application/json', ...headers } });
 const key = 'A'.repeat(43);
 export const codec = { seal: (owner, purpose, value) => seal(key, owner, purpose, value), unseal: (owner, purpose, value) => unseal(key, owner, purpose, value) };
-export function fixtureTransport(overrides = {}) {
+// The wall-clock suites use the expiry of the actual synthetic request.
+// The fixed-clock suite separately proves a provider may shorten consent.
+export const currentConsentTransport = overrides => fixtureTransport(overrides, { echoExpiry: true });
+export function fixtureTransport(overrides = {}, { echoExpiry = false } = {}) {
   const calls = [], usedStates = new Set();
+  let validUntil = echoExpiry ? undefined : '2026-12-01';
   let current = true, tokenCount = 0;
   const transport = { kind: 'sandbox', async request(url, init) {
     calls.push({ url, init });
@@ -27,10 +31,13 @@ export function fixtureTransport(overrides = {}) {
     }
     if (path === '/psd2/aspspinformation/v1/aspsps') return json({ aspsps: [{ bicFi: 'OPBKSE21', name: 'Synthetic Demo Bank', logoUrl: 'https://example.test/demo.png' }] });
     if (path === '/psd2/aspspinformation/v1/aspsps/OPBKSE21') return json({ bicFi: 'OPBKSE21', name: 'Synthetic Demo Bank', supportedAuthorizationMethods: [{ name: 'OAuth2', uri: 'https://oauth.sandbox.openbankingplatform.com/.well-known/openid-configuration' }, { name: 'Decoupled', uri: '' }], accountInformation: { transactionHistoryMaxDays: 90 }, paymentInitiation: { signingBasketsSupported: true } });
-    if (path === '/psd2/consent/v1/consents' && init.method === 'POST') return json({ consentId: CONSENT_ID, consentStatus: 'received', _links: { self: { href: `/psd2/consent/v1/consents/${CONSENT_ID}` } } }, 201);
+    if (path === '/psd2/consent/v1/consents' && init.method === 'POST') {
+      if (echoExpiry) validUntil = JSON.parse(init.body).validUntil;
+      return json({ consentId: CONSENT_ID, consentStatus: 'received', _links: { self: { href: `/psd2/consent/v1/consents/${CONSENT_ID}` } } }, 201);
+    }
     if (path === `/psd2/consent/v1/consents/${CONSENT_ID}`) {
       if (init.method === 'DELETE') return json({}, 204);
-      return json({ consentStatus: 'valid', validUntil: '2026-12-01', recurringIndicator: true, frequencyPerDay: 4, access: {} });
+      return json({ consentStatus: 'valid', validUntil, recurringIndicator: true, frequencyPerDay: 4, access: {} });
     }
     if (path.endsWith(`/${CONSENT_ID}/status`)) return json({ consentStatus: 'valid' });
     if (path.endsWith(`/${CONSENT_ID}/authorisations`) && init.method === 'POST') return json({ authorisationId: AUTH_ID, scaStatus: 'received', scaMethods: [{ authenticationMethodId: 'mbid', authenticationType: 'PUSH_OTP', name: 'Synthetic BankID' }] }, 201);

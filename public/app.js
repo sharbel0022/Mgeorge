@@ -133,7 +133,7 @@ function toggleMenu(){
     const scrim=document.createElement('button');
     scrim.className='menu-scrim';scrim.dataset.action='menu';scrim.setAttribute('aria-label','Stäng meny');
     shell.prepend(scrim);
-    side.querySelector('[aria-current="page"]')?.focus();
+    (side.querySelector('[aria-current="page"]')||side.querySelector('.nav-item'))?.focus();
   }else{
     app.querySelector('.menu-scrim')?.remove();
     if(matchMedia('(max-width:760px)').matches)button.focus();

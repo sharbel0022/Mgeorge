@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {stripTypeScriptTypes} from 'node:module';
 import {seal,unseal,randomToken} from '../lib/banking/security.ts';
 import {OpenPaymentsProvider} from '../lib/banking/openpayments-provider.js';
-import {CONFIG,CONTEXT,ACCOUNT,fixtureTransport,json} from './helpers/openpayments-fixture.mjs';
+import {CONFIG,CONTEXT,ACCOUNT,currentConsentTransport,json} from './helpers/openpayments-fixture.mjs';
 import assert from 'node:assert/strict';
 import {createOpenPaymentsBankgiroCapture,readOpenPaymentsBankgiroCapture} from '../lib/bankgiro-openpayments-capture.js';
 import {provisionCompany,resolveCompanyScope,assertScopeCurrent} from '../lib/company-storage.js';
@@ -19,7 +19,7 @@ async function withActualOpenPaymentsAuthority(t,f,company){
  Object.assign(f.env,{SAAS_BANK_ENABLED:'true',SAAS_OPENPAYMENTS_CONFIG:JSON.stringify(CONFIG),SAAS_OPENPAYMENTS_REGISTRATIONS:JSON.stringify([registration]),BANK_DATA_ENCRYPTION_KEY:key});
  const scope=await resolveCompanyScope(f.database,f.owner,{companyId:company,contextVersion:1,action:'write'});
  const codec={seal:(o,p,v)=>seal(key,o,p,v),unseal:(o,p,v)=>unseal(key,o,p,v)},binding={...CONTEXT.binding,companyId:company,owner:f.owner};
- const transport=fixtureTransport({'GET /psd2/accountinformation/v1/accounts':()=>json({accounts:[{...ACCOUNT,iban:account}]})}),provider=new OpenPaymentsProvider(CONFIG,{transport:transport.transport}),client=provider.forCompany({...CONTEXT,binding},{...transport.dependencies,codec,assertCurrent:async current=>{assert.deepEqual(current,binding);await assertScopeCurrent(f.database,scope,'manage_integrations');}});
+ const transport=currentConsentTransport({'GET /psd2/accountinformation/v1/accounts':()=>json({accounts:[{...ACCOUNT,iban:account}]})}),provider=new OpenPaymentsProvider(CONFIG,{transport:transport.transport}),client=provider.forCompany({...CONTEXT,binding},{...transport.dependencies,codec,assertCurrent:async current=>{assert.deepEqual(current,binding);await assertScopeCurrent(f.database,scope,'manage_integrations');}});
  const consent=await client.createConsent({validUntil:new Date(Date.now()+30*86400000).toISOString().slice(0,10)}),list=await client.listAccounts(consent.handle),payload=await seal(key,f.owner,'saas-bank-state',{id:binding.connectionId,bankId:'OPBKSE21',generation:CONFIG.credentialGeneration,status:'active',permissions:['accounts:read','transactions:read'],validUntil:list.validUntil,consentHandle:consent.handle,accounts:list.accounts.map((a,i)=>({...a,id:'selected-op-'+i})),selected:['selected-op-0']});
  const globalKey='__op_ingest_'+crypto.randomUUID().replaceAll('-','');globalThis[globalKey]=f;t.after(()=>delete globalThis[globalKey]);const envUrl=data(`export const env=globalThis[${JSON.stringify(globalKey)}].env;`),server=f.moduleUrls.server,domain=local('domain.ts');
  const resolver=compiled('banking/openpayments-account-state.ts',{'cloudflare:workers':envUrl,'../server':server,'./security':local('banking/security.ts'),'./bank-data-provider.js':local('banking/bank-data-provider.js'),'./openpayments/config.js':local('banking/openpayments/config.js'),'./openpayments-normalization.js':local('banking/openpayments-normalization.js')});
