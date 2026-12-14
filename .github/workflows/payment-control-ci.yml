@@ -147,3 +147,66 @@ jobs:
           path: ${{ runner.temp }}/quality-browser
           if-no-files-found: error
           retention-days: 14
+
+  application_e2e:
+    name: Release acceptance (${{ matrix.suite }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [light, dark, appearance, ocr]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: matrix.suite != 'ocr'
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: matrix.suite == 'ocr'
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.22.1'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            sites/package-lock.json
+            qa/browser/package-lock.json
+      - name: Install locked application and browser tools
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --prefix sites --ignore-scripts --no-audit --no-fund
+          node sites/scripts/minimatch-backport.mjs --check --require-target
+          npm ci --prefix qa/browser --ignore-scripts --no-audit --no-fund
+      - name: Install Chromium
+        if: matrix.suite == 'light' || matrix.suite == 'dark'
+        run: node qa/browser/node_modules/playwright/cli.js install --with-deps chromium
+      - name: Install all appearance engines
+        if: matrix.suite == 'appearance'
+        run: node qa/browser/node_modules/playwright/cli.js install --with-deps chromium firefox webkit
+      - name: Build the actual applications
+        if: matrix.suite != 'ocr'
+        run: npm run build
+      - name: Real API, databases, roles and complete control matrix
+        if: matrix.suite == 'light' || matrix.suite == 'dark'
+        run: npm run quality:e2e -- "$RUNNER_TEMP/application-e2e/${{ matrix.suite }}"
+        env:
+          MG_E2E_REDUCED: ${{ matrix.suite == 'dark' && '1' || '0' }}
+      - name: Three engines, animation, accessibility and visual stability
+        if: matrix.suite == 'appearance'
+        run: node --experimental-strip-types qa/browser/appearance.mjs "$RUNNER_TEMP/application-e2e/appearance"
+      - name: Measure frozen OCR holdout and real registration safety
+        if: matrix.suite == 'ocr'
+        run: |
+          mkdir -p "$RUNNER_TEMP/application-e2e"
+          node --experimental-strip-types scripts/quality8/release-ocr-eval.mjs --out="$RUNNER_TEMP/application-e2e/ocr-holdout-result.json"
+      - name: Retain acceptance evidence and separately reported OCR thresholds
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: application-e2e-${{ matrix.suite }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/application-e2e
+          if-no-files-found: error
+          retention-days: 14
