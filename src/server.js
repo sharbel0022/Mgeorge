@@ -156,6 +156,12 @@ function checkOrigin(req){
   if(!String(req.headers['content-type']||'').startsWith('application/json'))throw bad(415,'Content-Type måste vara application/json');
 }
 function serveStatic(req,res,path){
+  if(path==='/mg-ui.js'||path==='/premium.css'){
+    const css=path==='/premium.css';
+    const file=new URL(css?'../sites/styles/premium.css':'../sites/public/mg-ui.js',import.meta.url);
+    res.writeHead(200,{...baseHeaders,'Content-Type':(css?'text/css':'text/javascript')+'; charset=utf-8'});
+    return res.end(readFileSync(file));
+  }
   const companyModules={'/company-client.js':'company-client.js','/company-contract.js':'company-contract.js','/invoice-reference-policy.js':'invoice-reference-policy.js'};
   if(Object.hasOwn(companyModules,path)){const contents=readFileSync(new URL('../sites/lib/'+companyModules[path],import.meta.url));res.writeHead(200,{...baseHeaders,'Content-Type':'text/javascript; charset=utf-8'});return res.end(contents);}
   const legalPages={'/integritetspolicy':'integritetspolicy.html','/integritetspolicy/':'integritetspolicy.html','/integritetspolicy.html':'integritetspolicy.html','/anvandarvillkor':'anvandarvillkor.html','/anvandarvillkor/':'anvandarvillkor.html','/anvandarvillkor.html':'anvandarvillkor.html'};

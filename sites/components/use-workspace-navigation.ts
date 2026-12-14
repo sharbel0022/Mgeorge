@@ -21,5 +21,6 @@ export function useWorkspaceNavigation(initialView:WorkspaceView,shell:RefObject
  const captureFormSubmission=useCallback((form:HTMLFormElement|null)=>drafts.current?.captureSubmission(form)||(()=>{}),[]);
  const dismissBankImport=useCallback(()=>history.current?.dismissBankImport(),[]);
  const resetFilters=useCallback(()=>setFilters({}),[]);
- return {view,navigate,search:filters[view]?.search||'',filter:filters[view]?.filter||'all',setSearch,setFilter,captureFormSubmission,dismissBankImport,resetFilters};
+ const applyFilter=useCallback((target:WorkspaceView,filter:string)=>setFilters(all=>({...all,[target]:{filter,search:''}})),[]);
+ return {view,applyFilter,navigate,search:filters[view]?.search||'',filter:filters[view]?.filter||'all',setSearch,setFilter,captureFormSubmission,dismissBankImport,resetFilters};
 }

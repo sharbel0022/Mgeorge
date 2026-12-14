@@ -31,6 +31,7 @@ function held(state){
   const before=structuredClone(state),invoice=state.invoices[0],beforePaid=paid(state,invoice.id),beforeBalance=balance(state,invoice),summary=economySummary(state,at);
   assert.notEqual(bankPaymentView(state,state.transactions[0]).decision.code,'VERIFIED','The overview must not outrank the detail evidence decision');
   assert.equal(summary.valid,true);assert.equal(summary.received_month_cents,0);assert.equal(summary.refunded_month_cents,0);
+  assert.deepEqual(summary.received_month_transaction_ids,[]);
   assert.equal(summary.unverified_allocation_count,1);assert.deepEqual(summary.recent_payments,[]);
   assert.equal(summary.remaining_cents,Math.max(0,beforeBalance));assert.equal(paid(state,invoice.id),beforePaid);assert.equal(balance(state,invoice),beforeBalance);
   assert.deepEqual(state,before,'Reading the summary cannot change original facts, allocations or balances');
@@ -75,6 +76,7 @@ test('complete saved bank facts and reviewed invoice original retain the verifie
   const state=booked(),before=structuredClone(state),summary=economySummary(state,at);
   assert.equal(bankPaymentView(state,state.transactions[0]).decision.code,'VERIFIED');
   assert.equal(summary.received_month_cents,10000);assert.equal(summary.unverified_allocation_count,0);assert.equal(summary.remaining_cents,0);
+  assert.deepEqual(summary.received_month_transaction_ids,['synthetic-payment']);
   assert.equal(summary.recent_payments.length,1);assert.equal(summary.recent_payments[0].payer,'Bank payer AB');assert.equal(summary.recent_payments[0].customer,'Synthetic invoice customer AB');assert.equal(summary.recent_payments[0].reference,'00599');
   for(const demo of [false,true]){const html=render(state,summary,demo);assert.match(html,/Verifierad betalningskoppling/);assert.ok(html.includes('<span>Inbetalt denna månad</span><strong>'+money(10000)+'</strong>'));}
   assert.deepEqual(state,before);

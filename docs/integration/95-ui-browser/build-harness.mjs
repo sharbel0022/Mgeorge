@@ -25,12 +25,13 @@ async function snapshot(directory) {
     else if (/\.(?:ts|tsx|js|mjs|css)$/.test(entry.name)) sources.set(file, sha(await fs.readFile(file)));
   }
 }
-for (const directory of ['app', 'components', 'lib', 'styles']) await snapshot(path.join(sites, directory));
+for (const directory of ['app', 'components', 'lib', 'styles', 'public']) await snapshot(path.join(sites, directory));
 await fs.mkdir(web, { recursive: true });
 const result = await require('esbuild').build({
   absWorkingDir: sites,
   stdin: { contents: `import React from 'react';
 import {createRoot} from 'react-dom/client';
+import './public/mg-ui.js';
 import Dashboard from './app/dashboard.tsx';
 import BankPage from './app/bank/page.tsx';
 import CompanyWorkspace from './components/company-workspace.tsx';
@@ -44,7 +45,7 @@ createRoot(document.getElementById('root')).render(<CompanyWorkspace>{window.loc
   outdir: web, entryNames: 'app', chunkNames: 'chunks/[name]-[hash]', splitting: true, bundle: true, platform: 'browser', format: 'esm', target: ['chrome120'], jsx: 'automatic',
   alias: { '@': sites }, define: { 'process.env.NODE_ENV': '"production"' }, metafile: true, logLevel: 'warning',
 });
-const cssFiles = ['app/globals.css', 'styles/bank-connection.css', 'styles/bankgiro-source.css', 'styles/saas-onboarding.css', 'styles/company-workspace.css', 'styles/workspace-design.css'];
+const cssFiles = ['app/globals.css', 'styles/bank-connection.css', 'styles/bankgiro-source.css', 'styles/saas-onboarding.css', 'styles/company-workspace.css', 'styles/workspace-design.css', 'styles/premium.css'];
 const cssPaths = cssFiles.map(file => path.join(sites, file));
 const cssSources = await Promise.all(cssPaths.map(file => fs.readFile(file, 'utf8')));
 const compiled = await require('postcss')([require('@tailwindcss/postcss')({ base: sites })]).process(cssSources[0], { from: cssPaths[0], to: path.join(web, 'app.css') });

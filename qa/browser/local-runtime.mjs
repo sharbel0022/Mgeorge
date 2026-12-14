@@ -69,7 +69,7 @@ export async function localRuntime(sites){
       writeFileSync(join(work,'schema.sql'),[...sql,...fixtureSql].join('\n'));
       execFileSync(process.execPath,[wrangler,'d1','execute','DB',...flags,'--file','schema.sql'],{...options,maxBuffer:16e6});
     }else{
-      const files=execFileSync('git',['ls-files','-z','--','src','migrations/node','packages','public','apps','scripts/start','scripts/stop','sites/lib','sites/drizzle','package.json','package-lock.json','.env.example'],{cwd:root,encoding:'utf8'}).split('\0').filter(Boolean);
+      const files=execFileSync('git',['ls-files','-z','--','src','migrations/node','packages','public','apps','scripts/start','scripts/stop','sites/lib','sites/drizzle','sites/styles/premium.css','sites/public/mg-ui.js','package.json','package-lock.json','.env.example'],{cwd:root,encoding:'utf8'}).split('\0').filter(Boolean);
       for(const path of files){
         const target=join(work,path);
         mkdirSync(dirname(target),{recursive:true});

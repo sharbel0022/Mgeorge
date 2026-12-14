@@ -6,6 +6,7 @@ import "@/styles/saas-onboarding.css";
 
 import "@/styles/company-workspace.css";
 import "@/styles/workspace-design.css";
+import "@/styles/premium.css";
 import CompanyWorkspace from '@/components/company-workspace';
 
 export const metadata: Metadata = {
@@ -23,8 +24,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="sv">
-      <body className="antialiased"><CompanyWorkspace>{children}</CompanyWorkspace></body>
+    <html lang="sv" suppressHydrationWarning>
+      <head><script src="/mg-ui.js"></script></head>
+      <body className="antialiased">
+        <button type="button" className="mg-fallback mg-appearance" aria-haspopup="dialog" aria-label="Utseende" title="Tema och rörelse" />
+        <CompanyWorkspace>{children}</CompanyWorkspace>
+      </body>
     </html>
   );
 }
