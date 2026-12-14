@@ -76,7 +76,14 @@ try {
     if (profile === 'browser') {
       const installed = npm('install-browser-tooling', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], join(root, 'qa/browser'));
       installs.push(installed);
-      if (installed.passed) installs.push(npm('install-chromium', ['run', 'install:chromium'], join(root, 'qa/browser')));
+      if (installed.passed) {
+        // The same explicit executable is used by the real browser checks below.
+        // This permits managed Linux images without replacing locked Playwright
+        // dependencies or weakening any browser assertions.
+        if (process.env.MGEORGE_QA_CHROMIUM) {
+          installs.push(command('configured-chromium', resolve(process.env.MGEORGE_QA_CHROMIUM), ['--version']));
+        } else installs.push(npm('install-chromium', ['run', 'install:chromium'], join(root, 'qa/browser')));
+      }
     }
   }
   if (installs.some(step => !step.passed)) {
