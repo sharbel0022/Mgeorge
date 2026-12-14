@@ -82,6 +82,13 @@ async function exercise(browser,engine,app,site,mobile,visual){
           if(!legal)assert.equal(await page.locator('html').getAttribute('data-theme'),mode);
           await settled(page);
           if(view==='/bank')assert.equal(await page.locator('.onboarding-error').count(),0);
+          if(view==='overview'){
+            const companyLink=page.locator(site?'.desktop-navigation a.workspace':'.account-button').first();
+            await companyLink.waitFor();
+            const label=await companyLink.getAttribute('aria-label');
+            const visible=(await companyLink.innerText()).replace(/\s+/g,' ').trim();
+            assert.ok(visible&&label?.includes(visible),'The accessible name must include the visible company label');
+          }
           const audit=await auditPage();
           report.axe.push({runtime,mode,view,...audit});
           if(audit.violations.length)failure('axe '+JSON.stringify(audit.violations));
