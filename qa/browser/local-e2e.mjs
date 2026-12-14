@@ -621,7 +621,21 @@ async function run(runtime,service,role){
       }
       const demo=button('Öppna demoläge');
       await asserted(demo,'Återgå till samma faktura efter demo',async()=>{
-        await demo.click();await page.locator('.demo-banner').waitFor();await click('Avsluta demo');
+          await demo.click();await page.locator('.demo-banner').waitFor();
+          await page.setViewportSize({width:1024,height:720});
+          const sidebar=page.locator('.desktop-navigation');
+          const more=sidebar.getByRole('link',{name:'Import & underlag'});
+          await more.focus();
+          assert.ok(await more.evaluate(el=>{
+            const box=el.getBoundingClientRect();
+            return box.top>=0&&box.bottom<=innerHeight&&el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+          }),'Import link must remain reachable on short screens');
+          assert.ok(await sidebar.locator('.workspace > div').evaluate(el=>{
+            const card=el.parentElement.getBoundingClientRect(),box=el.getBoundingClientRect();
+            return box.top>=card.top-1&&box.bottom<=card.bottom+1;
+          }),'Company label must fit in the sidebar');
+          await page.setViewportSize({width:1440,height:940});
+          await click('Avsluta demo');
         await page.locator('.demo-banner').waitFor({state:'hidden'});await go(name);await balance(true);
       });
     }

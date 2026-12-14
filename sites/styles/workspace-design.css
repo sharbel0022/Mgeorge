@@ -18,7 +18,8 @@
 .app-shell .sidebar { background: #fff; border-right: 1px solid var(--line); }
 .app-shell .brand { color: #171717; gap: 9px; letter-spacing: -.7px; }
 .app-shell .brand strong { color: #171717; }
-.app-shell .workspace { min-height: 76px; color: #222; border: 1px solid #dedede; background: #f8f8f8; text-decoration: none; }
+.app-shell .desktop-navigation { overflow-y: auto; }
+.app-shell .workspace { flex-shrink: 0; min-height: 76px; color: #222; border: 1px solid #dedede; background: #f8f8f8; text-decoration: none; }
 .app-shell .workspace:hover { border-color: #777; background: #f1f1f1; }
 .app-shell .workspace > div { min-width: 0; }
 .app-shell .workspace strong { font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
