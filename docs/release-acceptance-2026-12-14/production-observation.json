@@ -1,0 +1,372 @@
+{
+  "observedAt": "2026-12-14T20:24:22.407Z",
+  "scope": "Read-only aggregate production status. No processing, payment, mail, deploy or configuration mutation was triggered.",
+  "backup": {
+    "enabled": true,
+    "latest": {
+      "id": "a5579754-d4b3-4882-9608-6debc3e4ef6a",
+      "day": "2026-12-14",
+      "status": "running",
+      "files": 683,
+      "copied": 35,
+      "bytes": 15420067,
+      "created_at": "2026-12-14T15:25:34.764Z",
+      "verified_at": "",
+      "verified_files": 0,
+      "verified_bytes": 0,
+      "verification_started_at": "",
+      "verification_scope": "pending",
+      "api_evidence": {
+        "version": "retained-api-receipts-v1",
+        "scope": "retained_json_checksums",
+        "records_checked": 19,
+        "records_without_receipt": 112
+      },
+      "error": null,
+      "attempts": 0
+    },
+    "last_verified": {
+      "id": "5c442805-5c04-4f9c-aac8-ff27acfb051d",
+      "day": "2026-11-25",
+      "status": "complete",
+      "files": 677,
+      "copied": 677,
+      "bytes": 280903687,
+      "created_at": "2026-11-25T01:15:44.742Z",
+      "verified_at": "2026-11-25T02:13:19.568Z",
+      "verified_files": 677,
+      "verified_bytes": 280903687,
+      "verification_started_at": "2026-11-25T01:52:34.494Z",
+      "verification_scope": "manifest_pass",
+      "api_evidence": {
+        "version": "retained-api-receipts-v1",
+        "scope": "retained_json_checksums",
+        "records_checked": 19,
+        "records_without_receipt": 112
+      },
+      "error": null,
+      "attempts": 1
+    }
+  },
+  "gmail": {
+    "configured": true,
+    "email": "mg.vitvaror@gmail.com",
+    "send_enabled": true,
+    "connection": {
+      "email": "mg.vitvaror@gmail.com",
+      "last_synced": "",
+      "status": "connected",
+      "last_attempt": "2026-12-14T19:45:48.636Z",
+      "retry_after": "",
+      "sync_failures": 0,
+      "blocked": false,
+      "postprocess_warning": null
+    },
+    "processing": {
+      "enabled": true,
+      "auto_register": true,
+      "worker_last_seen": "2026-12-14T20:22:47.536Z",
+      "worker_online": true,
+      "cloud_ocr_configured": true,
+      "cloud_worker_last_seen": "2026-12-14T10:17:23.846Z",
+      "cloud_worker_recent": false,
+      "cloud_last_completed": "2026-11-17T17:41:58.241Z",
+      "last_processed": "2026-12-14T19:46:40.180Z",
+      "counts": {
+        "needs_review": 689,
+        "queued": 2,
+        "registered": 2
+      },
+      "registered": 5,
+      "aftercheck_pending": 0,
+      "review_reasons": {
+        "basis": "stored_extraction",
+        "total": 689,
+        "analyzed": 500,
+        "limit": 500,
+        "truncated": true,
+        "counts": {
+          "uninterpreted": 0,
+          "missing_invoice_number": 274,
+          "missing_party": 309,
+          "missing_dates": 357,
+          "missing_organization": 419,
+          "missing_amount": 211,
+          "missing_vat_or_net": 324,
+          "unverified_counterparty": 499,
+          "possible_duplicate": 0,
+          "arithmetic_conflict": 11,
+          "identity_conflict": 38,
+          "table_incomplete": 0,
+          "interrupted_after_extraction": 0,
+          "low_confidence": 445,
+          "other_review": 0
+        }
+      },
+      "queue_health": {
+        "basis": "current_jobs",
+        "observed_at": "2026-12-14T20:24:22.407Z",
+        "pending": 2,
+        "ready_pdf": 2,
+        "ready_ocr": 0,
+        "deferred": 0,
+        "active": 0,
+        "expired_leases": 0,
+        "exhausted": 0,
+        "failed": 0,
+        "oldest_pending_at": "2026-12-14T19:45:56.836Z",
+        "next_retry_at": null,
+        "ocr_worker_unavailable": false
+      },
+      "failure_summary": {
+        "basis": "current_jobs",
+        "transport": 0,
+        "ocr": 0,
+        "integrity": 0,
+        "interrupted": 0,
+        "document_review": 689
+      },
+      "throughput": {
+        "basis": "accepted_extractions_with_terminal_job",
+        "window_start": "2026-12-13T20:24:22.407Z",
+        "window_end": "2026-12-14T20:24:22.407Z",
+        "completed_documents": 24
+      },
+      "messages_waiting": 5,
+      "scheduler_configured": true,
+      "schedule_minutes": 60,
+      "ocr_mode": "cloud",
+      "limits": {
+        "file_bytes": 15000000,
+        "pdf_cloud_bytes": 5000000,
+        "pages": 10,
+        "local_concurrency": 1,
+        "cloud_concurrency": 1
+      }
+    },
+    "last_successful_fetch": "2026-12-14T19:46:09.471Z",
+    "sync_health": {
+      "state": "recent",
+      "reason": "En lyckad Gmail-hämtning har verifierats nyligen.",
+      "interval_minutes": 60,
+      "stale_after_minutes": 120,
+      "schedule_verified": false
+    },
+    "schedule_observation": {
+      "last_run_id": "ca7e9a2d-2705-49b7-ba41-dd11bf1b0487",
+      "last_invoked_at": "2026-12-14T19:45:45.432Z",
+      "last_finished_at": "2026-12-14T19:46:47.144Z",
+      "last_completed_at": "2026-12-14T19:46:47.144Z",
+      "last_outcome": "completed",
+      "source": "system_entrypoint",
+      "external_schedule_verified": false
+    },
+    "attachment_rejections": {
+      "total": 0,
+      "reasons": []
+    },
+    "fetch_ready": true,
+    "sync_eligibility": {
+      "eligible": true,
+      "reason": "eligible",
+      "next_eligible_at": "2026-12-14T20:24:23.347Z"
+    },
+    "background_ready": false,
+    "background_health": {
+      "state": "needs_attention",
+      "reasons": [
+        "external_schedule_unverified"
+      ]
+    },
+    "scheduler_configured": true,
+    "next_eligible_sync": "2026-12-14T20:24:23.347Z"
+  },
+  "bank": {
+    "enabled": true,
+    "connected": false,
+    "intervalHours": 6,
+    "connectionStatus": "reauth_required",
+    "requiresReauthentication": true,
+    "statusEvidence": "stored_connection",
+    "syncAllowed": false,
+    "blockedReason": "BANK_RECONNECT_REQUIRED",
+    "nextAction": "reconnect",
+    "diagnostic": null,
+    "lastSyncedAt": "2026-11-05T08:05:14.646Z",
+    "lastAttemptAt": "2026-11-05T14:04:35.832Z",
+    "nextAttemptAt": null,
+    "lastError": "Bankhändelserna kunde inte hämtas. Försök igen.",
+    "blocked": false,
+    "failures": 1,
+    "postprocessWarning": null,
+    "metadataWarning": null
+  },
+  "bankgiro": {
+    "enabled": false,
+    "sourceId": null,
+    "mode": null,
+    "state": "DISABLED",
+    "reason": "SOURCE_NOT_CONFIGURED",
+    "nextPollAt": null,
+    "missingReportIds": [],
+    "lastError": null,
+    "authorization": {
+      "status": "UNKNOWN",
+      "verifiedAt": null,
+      "validUntil": null
+    },
+    "lastSuccessAt": null,
+    "lastFailureAt": null,
+    "lastFailureCode": null,
+    "counts": {
+      "PENDING": 0,
+      "RETRY": 0,
+      "IMPORTED": 0,
+      "REVIEW": 0,
+      "DUPLICATE": 0,
+      "BLOCKED": 0
+    },
+    "jobs": []
+  },
+  "automations": [
+    {
+      "id": "Automation_c8747435cd908191bc323aabc2a5704d",
+      "title": "Säkerhetskopiera MG Fakturakoll",
+      "enabled": false,
+      "schedule": "BEGIN:VEVENT\nDTSTART;TZID=Europe/Stockholm:20261127T021500\nEND:VEVENT",
+      "next": null,
+      "last": {
+        "id": "42fddf50-5984-8329-acac-81d16f495094",
+        "recorded_status": "completed",
+        "scheduled_for": "2026-11-27T01:15:00Z",
+        "started_at": "2026-11-27T01:50:35.817680Z",
+        "completed_at": "2026-11-27T01:51:19.426299Z",
+        "chat_ref": {
+          "type": "chatgpt",
+          "id": "6ae29dd6-a620-83eb-a2bc-c6646df583c2"
+        }
+      },
+      "runs": [
+        {
+          "id": "42fddf50-5984-8329-acac-81d16f495094",
+          "recorded_status": "completed",
+          "scheduled_for": "2026-11-27T01:15:00Z",
+          "started_at": "2026-11-27T01:50:35.817680Z",
+          "completed_at": "2026-11-27T01:51:19.426299Z"
+        },
+        {
+          "id": "950607e1-1d3c-8331-8876-e99d3ca03b6b",
+          "recorded_status": "completed",
+          "scheduled_for": "2026-11-26T01:15:00Z",
+          "started_at": "2026-11-26T02:16:59.757192Z",
+          "completed_at": "2026-11-26T02:17:22.989771Z"
+        },
+        {
+          "id": "bea5d099-f114-8325-8c62-3000a53d7b25",
+          "recorded_status": "completed",
+          "scheduled_for": "2026-11-25T01:15:00Z",
+          "started_at": "2026-11-25T01:45:45.049788Z",
+          "completed_at": "2026-11-25T02:13:27.571339Z"
+        },
+        {
+          "id": "4cd8f679-1da4-832d-8b8c-c9e125ff6469",
+          "recorded_status": "completed",
+          "scheduled_for": "2026-11-24T01:15:00Z",
+          "started_at": "2026-11-24T02:31:17.858818Z",
+          "completed_at": "2026-11-24T02:32:47.367507Z"
+        },
+        {
+          "id": "cad04695-8d54-8321-acda-c5b847d15b52",
+          "recorded_status": "completed",
+          "scheduled_for": "2026-11-23T01:15:00Z",
+          "started_at": "2026-11-23T02:19:35.343185Z",
+          "completed_at": "2026-11-23T02:19:52.496184Z"
+        }
+      ]
+    },
+    {
+      "id": "Automation_3939edd93e188191818f152286aa9ee3",
+      "title": "Hämta fakturaunderlag från Gmail i MG Fakturakoll",
+      "enabled": true,
+      "schedule": "BEGIN:VEVENT\nDTSTART:20261214T164200\nRRULE:FREQ=HOURLY;INTERVAL=1\nEND:VEVENT",
+      "next": "2026-12-14T21:42:00+01:00",
+      "last": {
+        "id": "07295ebf-2ddc-8324-b49a-0a5cc7abfe26",
+        "recorded_status": "completed",
+        "scheduled_for": "2026-12-14T19:42:00Z",
+        "started_at": "2026-12-14T19:45:12.669998Z",
+        "completed_at": "2026-12-14T19:47:10.081489Z",
+        "chat_ref": {
+          "type": "chatgpt",
+          "id": "6b200f05-cad4-83eb-8521-433dc4a37c51"
+        }
+      },
+      "runs": [
+        {
+          "id": "07295ebf-2ddc-8324-b49a-0a5cc7abfe26",
+          "recorded_status": "completed",
+          "scheduled_for": "2026-12-14T19:42:00Z",
+          "started_at": "2026-12-14T19:45:12.669998Z",
+          "completed_at": "2026-12-14T19:47:10.081489Z"
+        },
+        {
+          "id": "386d9a45-4104-8324-8f5d-f37f5a57a4e6",
+          "recorded_status": "completed",
+          "scheduled_for": "2026-12-14T18:42:00Z",
+          "started_at": "2026-12-14T18:39:54.594849Z",
+          "completed_at": "2026-12-14T18:41:11.383672Z"
+        },
+        {
+          "id": "50ebecc2-7f20-8324-adf7-42f2103aaa08",
+          "recorded_status": "completed",
+          "scheduled_for": "2026-12-14T17:42:00Z",
+          "started_at": "2026-12-14T17:43:57.490271Z",
+          "completed_at": "2026-12-14T17:46:40.896230Z"
+        },
+        {
+          "id": "9030496f-4fdc-8324-9257-bd0a3765876a",
+          "recorded_status": "completed",
+          "scheduled_for": "2026-12-14T16:42:00Z",
+          "started_at": "2026-12-14T16:37:55.760018Z",
+          "completed_at": "2026-12-14T16:38:29.485156Z"
+        },
+        {
+          "id": "1732e9c8-5df4-8324-82ec-9d743af3236f",
+          "recorded_status": "completed",
+          "scheduled_for": "2026-12-14T15:42:00Z",
+          "started_at": "2026-12-14T15:45:09.112904Z",
+          "completed_at": "2026-12-14T15:48:53.971847Z"
+        }
+      ]
+    }
+  ],
+  "githubScheduledOcr": [
+    {
+      "runId": "49263233568",
+      "url": "https://github.com/sharbel0022/Mgeorge/actions/runs/49263233568",
+      "evidence": [
+        "﻿2026-12-14T10:16:55.2378477Z Current runner version: '2.338.2'",
+        "2026-12-14T10:17:26.9129820Z {\"status\":\"complete\",\"processed\":0,\"failed\":0}",
+        "2026-12-14T10:17:27.2235246Z Cleaning up orphan processes"
+      ]
+    },
+    {
+      "runId": "49174402219",
+      "url": "https://github.com/sharbel0022/Mgeorge/actions/runs/49174402219",
+      "evidence": [
+        "﻿2026-12-13T22:45:24.0721495Z Current runner version: '2.338.2'",
+        "2026-12-13T22:45:56.8357100Z {\"status\":\"complete\",\"processed\":0,\"failed\":0}",
+        "2026-12-13T22:45:57.1390868Z Cleaning up orphan processes"
+      ]
+    },
+    {
+      "runId": "49079211248",
+      "url": "https://github.com/sharbel0022/Mgeorge/actions/runs/49079211248",
+      "evidence": [
+        "﻿2026-12-13T06:56:43.9065589Z Current runner version: '2.338.2'",
+        "2026-12-13T06:57:03.3900872Z {\"status\":\"complete\",\"processed\":0,\"failed\":0}",
+        "2026-12-13T06:57:03.8134855Z Cleaning up orphan processes"
+      ]
+    }
+  ]
+}
