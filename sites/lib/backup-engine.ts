@@ -7,12 +7,13 @@ type Row=Record<string,any>;
 const LEGACY_BACKUP_TABLES=['workspaces','audit_events','documents','bank_applications','bank_connections','bank_sync_runs','gmail_connections','customer_contacts','customer_messages','reconciliation_findings','customer_deliveries','gmail_sources','gmail_runs','document_automation','document_jobs','document_extractions','invoice_counterparties','document_registrations','payment_control_runs','payment_control_requests'];
 const BANKGIRO_BACKUP_TABLES=[...LEGACY_BACKUP_TABLES,'bankgiro_ingest_sources','bankgiro_ingest_jobs'];
 const CONSENT_BACKUP_TABLES=[...BANKGIRO_BACKUP_TABLES,'saas_bank_state'];
-export const BACKUP_TABLES=[...BANKGIRO_BACKUP_TABLES,'saas_bank_state','company_bank_sync_scopes','company_bank_sync_jobs','company_bank_sync_requests','company_bank_sync_receipts'];
+const COORDINATOR_BACKUP_TABLES=[...BANKGIRO_BACKUP_TABLES,'saas_bank_state','company_bank_sync_scopes','company_bank_sync_jobs','company_bank_sync_requests','company_bank_sync_receipts'];
+export const BACKUP_TABLES=[...COORDINATOR_BACKUP_TABLES,'document_reprocess_runs','document_reprocess_items'];
 /** Exact historical schema sets only. Never fill a partially missing snapshot
  * with invented empty tables; old authenticated snapshots keep their own census. */
 export function backupTableSet(names:unknown):string[]{
  if(!Array.isArray(names)||new Set(names).size!==names.length)throw Error('backup_snapshot_invalid');
- const supported=[LEGACY_BACKUP_TABLES,BANKGIRO_BACKUP_TABLES,CONSENT_BACKUP_TABLES,BACKUP_TABLES].find(set=>set.length===names.length&&names.every(name=>typeof name==='string'&&set.includes(name)));
+ const supported=[LEGACY_BACKUP_TABLES,BANKGIRO_BACKUP_TABLES,CONSENT_BACKUP_TABLES,COORDINATOR_BACKUP_TABLES,BACKUP_TABLES].find(set=>set.length===names.length&&names.every(name=>typeof name==='string'&&set.includes(name)));
  if(!supported)throw Error('backup_snapshot_invalid');return supported;
 }
 const encoder=new TextEncoder(),magic=encoder.encode('MGBK0001');
@@ -123,6 +124,7 @@ function snapshotDocumentReferences(tables:{name:string;rows:Row[]}[],files:Map<
    if(receipt!==undefined&&receipt!==null&&receipt!=='')requiredReference(row.document_id,receipt);
   }
  }
+ for(const row of tables.find(table=>table.name==='document_reprocess_items')?.rows||[])requiredReference(row.document_id,row.sha256);
  for(const row of tables.find(table=>table.name==='bankgiro_ingest_jobs')?.rows||[]){
   if(['IMPORTED','REVIEW','DUPLICATE'].includes(row.status))requiredReference(row.document_id,row.sha256);
   else reference(row.document_id,row.sha256);
@@ -169,27 +171,60 @@ export function validateSnapshot(value:any,owner:string,expectedCompanyBoundary?
  if(value.apiEvidence!==undefined&&(!validApiEvidence(value.apiEvidence)||value.apiEvidence.records_checked!==apiEvidence.records_checked||value.apiEvidence.records_without_receipt!==apiEvidence.records_without_receipt))throw Error('backup_api_evidence_invalid');
  return {...value,apiEvidence} as {format:string;owner:string;createdAt:string;companyBoundary?:CompanyDataBoundary;apiEvidence:ApiEvidence;tables:{name:string;rows:Row[]}[]};
 }
-export function publicBackup(row:Row|null){return row?{id:row.id,day:row.day,status:row.state,files:row.total_docs,copied:row.cursor,bytes:row.bytes,created_at:row.created_at,verified_at:row.finished_at,verified_files:row.verification_cursor||0,verified_bytes:row.verified_bytes||0,verification_started_at:row.verification_started_at||'',verification_scope:row.verification_started_at?'manifest_pass':row.state==='complete'?'copy_readback':'pending',api_evidence:publicApiEvidence(row.api_evidence),error:row.last_error||null,attempts:row.attempts}:null;}
+function fileErrors(row:Row):Record<string,{phase:string;document_id:string;attempts:number;error:string}>{
+ const value=JSON.parse(row.file_errors||'{}');
+ if(!value||typeof value!=='object'||Array.isArray(value))throw Error('backup_checkpoint_invalid');
+ return value;
+}
+function resumable(row:Row){
+ if(row.state==='complete')return false;
+ const errors=Object.values(fileErrors(row));
+ return row.attempts<3||errors.length>0&&(Math.max(row.copy_scan_cursor||0,row.cursor)<row.total_docs||(row.cursor===row.total_docs&&Math.max(row.verification_scan_cursor||0,row.verification_cursor)<row.total_docs)||errors.some(e=>e.attempts<3));
+}
+export function publicBackup(row:Row|null){
+ if(!row)return null;
+ let failed:ReturnType<typeof fileErrors>={};try{failed=fileErrors(row);}catch{}
+ const failures=Object.values(failed),verified=row.state==='complete'&&failures.length===0;
+ return {id:row.id,day:row.day,status:row.state,files:row.total_docs,copied:row.cursor,bytes:row.bytes,created_at:row.created_at,verified_at:verified?row.finished_at:'',verified_files:row.verification_cursor||0,verified_bytes:row.verified_bytes||0,verification_started_at:row.verification_started_at||'',verification_scope:row.verification_started_at?'manifest_pass':verified?'copy_readback':'pending',api_evidence:publicApiEvidence(row.api_evidence),error:row.last_error||null,attempts:row.attempts,
+  snapshot_policy:'frozen_at_start',snapshot_at:row.created_at,failed_files:failures,
+  progress_percent:row.total_docs?Math.floor(100*(row.cursor+(row.verification_cursor||0))/(2*row.total_docs)):verified?100:0,
+  next_action:verified?'next_snapshot':failures.some(e=>e.attempts>=3)?'repair_failed_files':row.state==='failed'?'retry':row.cursor<row.total_docs?'continue_copy':'continue_verification'};
+}
 export async function backupStatus(database:Database,owner:string){const latest=await database.prepare('SELECT * FROM backup_runs WHERE owner=? ORDER BY created_at DESC LIMIT 1').bind(owner).first();const complete=await database.prepare("SELECT * FROM backup_runs WHERE owner=? AND state='complete' ORDER BY finished_at DESC LIMIT 1").bind(owner).first();return{latest:publicBackup(latest),last_verified:publicBackup(complete)};}
 async function readSnapshot(bucket:Bucket,row:Row,key:string,owner:string,companyBoundary?:CompanyDataBoundary){const object=await bucket.get(row.snapshot_key);if(!object)throw Error('backup_snapshot_missing');const bytes=await unsealBackup(new Uint8Array(await object.arrayBuffer()),key,owner,row.id,'snapshot');if(await hash(bytes)!==row.snapshot_hash)throw Error('backup_snapshot_hash');return validateSnapshot(JSON.parse(new TextDecoder().decode(bytes)),owner,companyBoundary);}
-export async function backupStep(database:Database,bucket:Bucket,owner:string,key:string,at=new Date(),limit=5,options:{companyBoundary?:CompanyDataBoundary,maxStepBytes?:number}={}){
+export async function backupStep(database:Database,bucket:Bucket,owner:string,key:string,at=new Date(),limit=5,options:{companyBoundary?:CompanyDataBoundary,maxStepBytes?:number,maxStepMs?:number,retryFailedFiles?:boolean}={}){
  const companyBoundary=options.companyBoundary===undefined?undefined:assertCompanyBoundary(options.companyBoundary);
  if(companyBoundary&&companyBoundary.storageOwner!==owner)throw Error('backup_company_boundary_mismatch');
  baseKey(key);const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',year:'numeric',month:'2-digit',day:'2-digit'}).format(at),createdAt=at.toISOString();
- await database.prepare("INSERT OR IGNORE INTO backup_runs(id,owner,day,state,created_at,updated_at) VALUES(?,?,?,'preparing',?,?)").bind(crypto.randomUUID(),owner,day,createdAt,createdAt).run();
- let row=await database.prepare('SELECT * FROM backup_runs WHERE owner=? AND day=?').bind(owner,day).first();
- if(!row)throw Error('backup_unavailable');if(row.state==='complete'||row.attempts>=3){if(companyBoundary&&row.snapshot_key)await readSnapshot(bucket,row,key,owner,companyBoundary);return publicBackup(row);}
+ // Resume the newest unfinished snapshot, irrespective of the Stockholm date.
+ // The conditional insert is atomic: two callers across midnight cannot create
+ // competing snapshots after both observed an empty queue. Older legacy runs
+ // remain retained; the newest resumable one is drained first.
+ const retry=options.retryFailedFiles===true;
+ const eligible=retry?"(attempts<3 OR file_errors<>'{}' OR state='failed')":"(attempts<3 OR file_errors<>'{}')";
+ const activeSql="SELECT * FROM backup_runs WHERE owner=? AND state<>'complete' AND "+eligible+" ORDER BY created_at DESC LIMIT 1";
+ const active=await database.prepare(activeSql).bind(owner).first();
+ if(!active)await database.prepare("INSERT OR IGNORE INTO backup_runs(id,owner,day,state,created_at,updated_at) SELECT ?,?,?,'preparing',?,? WHERE NOT EXISTS(SELECT 1 FROM backup_runs WHERE owner=? AND state<>'complete' AND (attempts<3 OR file_errors<>'{}'))").bind(crypto.randomUUID(),owner,day,createdAt,createdAt,owner).run();
+ let row=await database.prepare('SELECT * FROM backup_runs WHERE owner=? AND day=?').bind(owner,active?.day||day).first();
+ if(!row)row=await database.prepare(activeSql).bind(owner).first();
+ if(!row)throw Error('backup_unavailable');if(!resumable(row)&&!retry){if(companyBoundary&&row.snapshot_key)await readSnapshot(bucket,row,key,owner,companyBoundary);return publicBackup(row);}
  const lease=crypto.randomUUID(),until=new Date(Date.now()+180_000).toISOString();
- const locked=await database.prepare("UPDATE backup_runs SET attempts=attempts+CASE WHEN lease<>'' THEN 1 ELSE 0 END,verification_cursor=CASE WHEN lease<>'' OR state='failed' THEN 0 ELSE verification_cursor END,verified_bytes=CASE WHEN lease<>'' OR state='failed' THEN 0 ELSE verified_bytes END,verification_started_at=CASE WHEN lease<>'' OR state='failed' THEN '' ELSE verification_started_at END,lease=?,lease_until=?,updated_at=? WHERE owner=? AND id=? AND state<>'complete' AND attempts<3 AND (lease='' OR lease_until<?)").bind(lease,until,clock(),owner,row.id,clock()).run();
+ const locked=await database.prepare("UPDATE backup_runs SET attempts=attempts+CASE WHEN lease<>'' THEN 1 ELSE 0 END,verification_cursor=CASE WHEN lease<>'' OR (state='failed' AND file_errors='{}') THEN 0 ELSE verification_cursor END,verification_scan_cursor=CASE WHEN lease<>'' OR (state='failed' AND file_errors='{}') THEN 0 ELSE verification_scan_cursor END,verified_bytes=CASE WHEN lease<>'' OR (state='failed' AND file_errors='{}') THEN 0 ELSE verified_bytes END,verification_started_at=CASE WHEN lease<>'' OR (state='failed' AND file_errors='{}') THEN '' ELSE verification_started_at END,lease=?,lease_until=?,updated_at=? WHERE owner=? AND id=? AND state<>'complete' AND "+eligible+" AND (lease='' OR lease_until<?)").bind(lease,until,clock(),owner,row.id,clock()).run();
  if(locked.meta.changes!==1){const current=await database.prepare('SELECT * FROM backup_runs WHERE owner=? AND id=?').bind(owner,row.id).first();if(companyBoundary&&current?.snapshot_key)await readSnapshot(bucket,current,key,owner,companyBoundary);return{...publicBackup(current),...(current?.state!=='complete'&&current?.attempts<3?{busy:true}:{})};}
  // A previous worker may have checkpointed or finished after our first read.
  // Only state read under the newly acquired lease can drive this step.
  row=await database.prepare('SELECT * FROM backup_runs WHERE owner=? AND id=? AND lease=?').bind(owner,row.id,lease).first();
  if(!row)throw Error('backup_lease_lost');
- if(row.attempts>=3){await database.prepare("UPDATE backup_runs SET state='failed',last_error='backup_interrupted',lease='',lease_until='',updated_at=? WHERE owner=? AND id=? AND lease=?").bind(clock(),owner,row.id,lease).run();return publicBackup(await database.prepare('SELECT * FROM backup_runs WHERE owner=? AND id=?').bind(owner,row.id).first());}
+ if(retry&&row.state!=='complete'){
+  const errors=fileErrors(row);for(const error of Object.values(errors))error.attempts=0;
+  await database.prepare("UPDATE backup_runs SET attempts=0,file_errors=?,verification_cursor=0,verification_scan_cursor=0,verified_bytes=0,verification_started_at='',state=?,updated_at=? WHERE owner=? AND id=? AND lease=?").bind(JSON.stringify(errors),row.cursor<row.total_docs?'running':'verifying',clock(),owner,row.id,lease).run();
+  row=await database.prepare('SELECT * FROM backup_runs WHERE owner=? AND id=? AND lease=?').bind(owner,row.id,lease).first();
+ }
+ if(!resumable(row)){await database.prepare("UPDATE backup_runs SET state='failed',last_error=CASE WHEN file_errors='{}' THEN 'backup_interrupted' ELSE last_error END,lease='',lease_until='',updated_at=? WHERE owner=? AND id=? AND lease=?").bind(clock(),owner,row.id,lease).run();return publicBackup(await database.prepare('SELECT * FROM backup_runs WHERE owner=? AND id=?').bind(owner,row.id).first());}
  // An expired worker must not overwrite a newer worker's snapshot object.
  // Existing snapshots retain their original paths for backward compatibility.
- const prefix=row.snapshot_key?row.snapshot_key.slice(0,row.snapshot_key.lastIndexOf('/')):`backups/${encodeURIComponent(owner)}/${day}/${row.id}/${lease}`;
+ const prefix=row.snapshot_key?row.snapshot_key.slice(0,row.snapshot_key.lastIndexOf('/')):`backups/${encodeURIComponent(owner)}/${row.day}/${row.id}/${lease}`;
+ const deadline=performance.now()+Math.max(1,Math.min(120_000,options.maxStepMs??20_000));
  async function checkpoint(assignments:string,...values:any[]){const saved=await database.prepare(`UPDATE backup_runs SET ${assignments} WHERE owner=? AND id=? AND lease=? AND lease_until>strftime('%Y-%m-%dT%H:%M:%fZ','now')`).bind(...values,owner,row!.id,lease).run();if(saved.meta.changes!==1)throw Error('backup_lease_lost');}
  async function renew(){await checkpoint('lease_until=?',new Date(Date.now()+180_000).toISOString());}
  async function verifyCopy(file:Row){
@@ -216,43 +251,62 @@ export async function backupStep(database:Database,bucket:Bucket,owner:string,ke
   const apiEvidence=JSON.stringify(snapshot.apiEvidence);
   if(row.api_evidence&&row.api_evidence!==apiEvidence)throw Error('backup_api_evidence_invalid');
   if(!row.api_evidence){await checkpoint('api_evidence=?',apiEvidence);row.api_evidence=apiEvidence;}
-  const bytesThrough=(cursor:number)=>files.slice(0,cursor).reduce((total,file)=>total+file.size,0);
-  if(!Number.isSafeInteger(row.cursor)||row.cursor<0||row.cursor>files.length||row.total_docs!==files.length||row.bytes!==bytesThrough(row.cursor)||!Number.isSafeInteger(row.verification_cursor)||row.verification_cursor<0||row.verification_cursor>files.length||row.verified_bytes!==bytesThrough(row.verification_cursor)||(row.verification_cursor>0&&(!row.verification_started_at||row.cursor!==files.length)))throw Error('backup_checkpoint_invalid');
+  const errors=fileErrors(row);
+  // Abandoned verification passes restart from zero. Copy checkpoints remain
+  // durable, and every authenticated object is checked again before completion.
+  if(!row.verification_started_at)for(const [index,error] of Object.entries(errors))if(error.phase==='verify')delete errors[index];
+  row.copy_scan_cursor=Math.max(row.copy_scan_cursor||0,row.cursor);
+  row.verification_scan_cursor=Math.max(row.verification_scan_cursor||0,row.verification_cursor);
+  for(const [index,error] of Object.entries(errors)){
+   const n=Number(index),scan=error.phase==='copy'?row.copy_scan_cursor:row.verification_scan_cursor;
+   if(!/^(0|[1-9][0-9]*)$/.test(index)||!Number.isSafeInteger(n)||n>=scan||!files[n]||error.document_id!==files[n].id||!['copy','verify'].includes(error.phase)||!Number.isInteger(error.attempts)||error.attempts<0||error.attempts>3||!/^backup_[a-z_]+$/.test(error.error))throw Error('backup_checkpoint_invalid');
+  }
+  const pending=(phase:string)=>Object.entries(errors).filter(([,e])=>e.phase===phase);
+  const bytesThrough=(scan:number,phase:string)=>files.slice(0,scan).reduce((total,file,n)=>total+(errors[n]?.phase===phase?0:file.size),0);
+  const validCursor=(n:number)=>Number.isSafeInteger(n)&&n>=0&&n<=files.length;
+  if(![row.cursor,row.copy_scan_cursor,row.verification_cursor,row.verification_scan_cursor].every(validCursor)||row.total_docs!==files.length||row.cursor!==row.copy_scan_cursor-pending('copy').length||row.bytes!==bytesThrough(row.copy_scan_cursor,'copy')||row.verification_cursor!==row.verification_scan_cursor-pending('verify').length||row.verified_bytes!==bytesThrough(row.verification_scan_cursor,'verify')||(row.verification_cursor>0&&(!row.verification_started_at||row.cursor!==files.length)))throw Error('backup_checkpoint_invalid');
   const stepLimit=Number.isInteger(limit)?Math.max(1,Math.min(50,limit)):5;
   const maxStepBytes=Number.isSafeInteger(options.maxStepBytes)&&options.maxStepBytes!>0?options.maxStepBytes!:20_000_000;
-  const copying=row.cursor<files.length;
-  if(copying){
-   let stepBytes=0,stepCount=0;
-   for(const file of files.slice(row.cursor,row.cursor+stepLimit)){
-    if(stepCount>0&&stepBytes+file.size>maxStepBytes)break;
-    await renew();
-    const source=await bucket.get(`${owner}/${file.id}`);if(!source)throw Error('backup_original_missing');
-    const bytes=new Uint8Array(await source.arrayBuffer());if(bytes.length!==file.size||await hash(bytes)!==file.sha256)throw Error('backup_original_hash_mismatch');
-    // A put may finish after this lease expires and a newer worker verifies the
-    // same path. Keep its exact object; readback below also authenticates an
-    // existing copy left by an interrupted attempt before advancing the cursor.
-    const name=`document:${file.id}`,path=prefix+'/'+file.id+'.bin';await bucket.put(path,await sealBackup(bytes,key,owner,row.id,name),{httpMetadata:{contentType:'application/octet-stream'},onlyIf:new Headers({'If-None-Match':'*'})});
+  const copying=row.cursor<files.length,phase=copying?'copy':'verify';
+  if(!copying&&!row.verification_started_at){row.verification_started_at=clock();await checkpoint("verification_started_at=?,state='verifying',last_error='',updated_at=?",row.verification_started_at,clock());}
+  const scan=copying?row.copy_scan_cursor:row.verification_scan_cursor;
+  // Visit the rest of the frozen manifest before retrying individual failures.
+  // A bad original cannot prevent intact later files from being protected.
+  const indexes=scan<files.length?Array.from({length:Math.min(stepLimit,files.length-scan)},(_,n)=>scan+n):pending(phase).filter(([,e])=>e.attempts<3).slice(0,stepLimit).map(([n])=>Number(n));
+  let stepBytes=0,failedThisStep=false;
+  for(const index of indexes){
+   const file=files[index];
+   if(performance.now()>=deadline||stepBytes+file.size>maxStepBytes){
+    if(file.size>maxStepBytes&&stepBytes===0)throw Error('backup_step_budget_too_small');
+    break;
+   }
+   await renew();
+   try{
+    if(copying){
+     const source=await bucket.get(`${owner}/${file.id}`);if(!source)throw Error('backup_original_missing');
+     const bytes=new Uint8Array(await source.arrayBuffer());if(bytes.length!==file.size||await hash(bytes)!==file.sha256)throw Error('backup_original_hash_mismatch');
+     const path=prefix+'/'+file.id+'.bin';
+     await bucket.put(path,await sealBackup(bytes,key,owner,row.id,'document:'+file.id),{httpMetadata:{contentType:'application/octet-stream'},onlyIf:new Headers({'If-None-Match':'*'})});
+    }
     await verifyCopy(file);
-    row.cursor++;row.bytes+=bytes.length;stepBytes+=bytes.length;stepCount++;
-    await checkpoint("cursor=?,bytes=?,state='running',updated_at=?",row.cursor,row.bytes,clock());
+    delete errors[index];
+    if(copying){row.cursor++;row.bytes+=file.size;}else{row.verification_cursor++;row.verified_bytes+=file.size;}
+   }catch(error){
+    const code=error instanceof Error&&/^backup_[a-z_]+$/.test(error.message)?error.message:'backup_file_failed';
+    // Transport interruptions abort this pass. Verification always restarts a
+    // failed pass so an earlier object lost during the interruption is caught.
+    if(!copying||code==='backup_lease_lost'||code==='backup_file_failed')throw error;
+    errors[index]={phase,document_id:file.id,attempts:Math.min(3,(errors[index]?.attempts||0)+1),error:code};
+    failedThisStep=true;
    }
-  }else{
-   // Copy readback is historical evidence. Once copying is done, authenticate
-   // the entire frozen manifest in a separate bounded pass before completion.
-   // Failed or abandoned passes restart under the next lease; ordinary bounded
-   // steps retain progress. R2 objects and D1 completion are not one transaction.
-   if(!row.verification_started_at){row.verification_started_at=clock();await checkpoint("verification_started_at=?,state='verifying',last_error='',updated_at=?",row.verification_started_at,clock());}
-   let stepBytes=0,stepCount=0;
-   for(const file of files.slice(row.verification_cursor,row.verification_cursor+stepLimit)){
-    if(stepCount>0&&stepBytes+file.size>maxStepBytes)break;
-    await renew();await verifyCopy(file);
-    row.verification_cursor++;row.verified_bytes+=file.size;stepBytes+=file.size;stepCount++;
-    await checkpoint("verification_cursor=?,verified_bytes=?,state='verifying',updated_at=?",row.verification_cursor,row.verified_bytes,clock());
-   }
+   stepBytes+=file.size;
+   if(copying)row.copy_scan_cursor=Math.max(row.copy_scan_cursor,index+1);else row.verification_scan_cursor=Math.max(row.verification_scan_cursor,index+1);
+   // One fenced checkpoint records the file result and the exact counters.
+   await checkpoint('cursor=?,bytes=?,copy_scan_cursor=?,verification_cursor=?,verified_bytes=?,verification_scan_cursor=?,file_errors=?,state=?,updated_at=?',row.cursor,row.bytes,row.copy_scan_cursor,row.verification_cursor,row.verified_bytes,row.verification_scan_cursor,JSON.stringify(errors),copying?'running':'verifying',clock());
   }
-  const complete=!copying&&row.verification_cursor===files.length&&row.verified_bytes===bytesThrough(files.length);
+  const failures=Object.values(errors),complete=!copying&&failures.length===0&&row.verification_cursor===files.length&&row.verified_bytes===files.reduce((sum,file)=>sum+file.size,0);
   await renew();
-  await checkpoint('state=?,finished_at=?,last_error=?,lease=?,lease_until=?,updated_at=?',complete?'complete':row.cursor===files.length?'verifying':'running',complete?clock():'','','','',clock());
+  await checkpoint('state=?,finished_at=?,last_error=?,lease=?,lease_until=?,attempts=?,file_errors=?,updated_at=?',failures.length?'failed':complete?'complete':row.cursor===files.length?'verifying':'running',complete?clock():'',failures[0]?.error||'','','',row.attempts+(failedThisStep?1:0),JSON.stringify(errors),clock());
   return publicBackup(await database.prepare('SELECT * FROM backup_runs WHERE owner=? AND id=?').bind(owner,row.id).first());
  }catch(error){
   const code=error instanceof Error&&/^backup_[a-z_]+$/.test(error.message)?error.message:'backup_failed';
