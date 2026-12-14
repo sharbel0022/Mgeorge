@@ -244,6 +244,16 @@ test('GitHub summary explicitly separates synthetic acceptance and escapes failu
   assert.match(summary, /&lt;script&gt;/);
 });
 
+test('parallel onboarding harnesses bind distinct loopback ports', async t => {
+  const { startServer } = await import('../docs/integration/saas-onboarding-browser/serve-harness.mjs');
+  const servers = [];
+  t.after(() => Promise.all(servers.map(server => new Promise(resolve => server.close(resolve)))));
+  for (let i = 0; i < 2; i++) servers.push(await startServer());
+  const addresses = servers.map(server => server.address());
+  for (const address of addresses) assert.equal(address.address, '127.0.0.1');
+  assert.notEqual(addresses[0].port, addresses[1].port);
+});
+
 test('actual browser harness retains startup failure evidence and closes its loopback server', t => {
   const output = mkdtempSync(join(tmpdir(), 'mgeorge-browser-startup-'));
   t.after(() => rmSync(output, { recursive: true, force: true }));

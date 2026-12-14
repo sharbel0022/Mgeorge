@@ -12,7 +12,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || path.join(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES || '', 'playwright'));
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const scratch = process.env.MGEORGE_ONBOARDING_QA || path.join(tmpdir(), 'mgeorge-saas-onboarding-qa');
-const output = path.join(scratch, 'results'), base = 'http://127.0.0.1:5178';
+const output = path.join(scratch, 'results');
 const sha = value => createHash('sha256').update(value).digest('hex');
 const manifest = JSON.parse(await fs.readFile(path.join(scratch, 'manifest.json'), 'utf8'));
 async function verifyAssets() {
@@ -22,7 +22,7 @@ async function verifyAssets() {
 await fs.mkdir(output, { recursive: true });
 const launch = { headless: true, args: ['--no-sandbox'] };
 if (process.env.MGEORGE_QA_CHROMIUM) launch.executablePath = process.env.MGEORGE_QA_CHROMIUM;
-let server, browser;
+let server, browser, base;
 const results = [], requests = [], browserErrors = [], externalRequests = [], assetChecks = [], contexts = [], runnerErrors = [], omitted = [];
 const noConnection = (id, now) => {
   const s = snapshotFixture(id, now); s.connection = null; s.accounts = []; s.payments = [];
@@ -96,7 +96,10 @@ async function test(name, fn) {
   finally { clearTimeout(timeout); for (const context of contexts.splice(0)) await context.close(); }
 }
 try {
-  await verifyAssets(); server = await startServer(); browser = await chromium.launch(launch);
+  await verifyAssets();
+  server = await startServer();
+  base = 'http://127.0.0.1:' + server.address().port;
+  browser = await chromium.launch(launch);
   for (const width of [320, 390, 768, 1024, 1440]) await test('responsive keyboard and semantics at ' + width + 'px', async () => {
     const { page, posts } = await scenario({ width }); await ready(page);
     assert.equal(await page.evaluate(() => window.innerWidth), width);

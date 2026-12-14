@@ -4,8 +4,7 @@ import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 const root = path.join(process.env.MGEORGE_ONBOARDING_QA || path.join(tmpdir(), 'mgeorge-saas-onboarding-qa'), 'web');
-const port = 5178;
-export async function startServer() {
+export async function startServer(port = 0) {
  const server = http.createServer(async (req, res) => {
   const pathname = new URL(req.url, 'http://127.0.0.1').pathname;
   if (req.method !== 'GET' || pathname.startsWith('/api/')) { res.writeHead(403); res.end('Synthetic API interception required'); return; }
@@ -16,4 +15,4 @@ export async function startServer() {
  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve); });
  return server;
 }
-if (process.argv[1] === fileURLToPath(import.meta.url)) await startServer();
+if (process.argv[1] === fileURLToPath(import.meta.url)) await startServer(5178);
