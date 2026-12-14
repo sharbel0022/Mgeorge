@@ -7,7 +7,7 @@ import { SECURITY_SCOPE, SECURITY_SUITES } from './lib/saas-security-scope.mjs';
 import { evidenceSource, isolatedTestEnvironment, sha256 } from './lib/saas-release-evidence.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const guard = join(root, 'scripts/saas-test-isolation.mjs');
+const guard = new URL('./saas-test-isolation.mjs', import.meta.url).href;
 const args = process.argv.slice(2);
 if (args.length > 1) throw new Error('Usage: node scripts/run-saas-security-acceptance.mjs [output-directory]');
 const output = resolve(args[0] || join(tmpdir(), 'mgeorge-saas-security-acceptance'));

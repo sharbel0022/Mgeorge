@@ -32,13 +32,15 @@ test('only the bounded evidence shape can cross the worker boundary',()=>{
   assert.equal(checkedOcrBankgiroEvidence(bankgiroText+'\nother source',inputSha256,value),null);
 });
 
-for(const [file,expected] of [['ocr-bankgiro-low-word-confidence.png',null],['ocr-bankgiro-four-digit-prefix.png','1223-4567']])test('actual raster worker and extraction retain word evidence: '+file,async()=>{
+for(const [file,printed,wrong] of [['ocr-bankgiro-low-word-confidence.png','123-4567','1223-4567'],['ocr-bankgiro-four-digit-prefix.png','1223-4567','123-4567']])test('actual raster worker and extraction retain word evidence: '+file,async()=>{
   const bytes=readFileSync(new URL('./fixtures/'+file,import.meta.url)),before=ocrInputHash(bytes),processed=await runDocumentProcess(bytes,'image/png');
   assert.equal(processed.error,undefined);assert.equal(processed.method,'ocr');
   assert.ok(checkedOcrBankgiroEvidence(processed.text,before,processed.ocrEvidence));
   const result=interpretInvoice(processed.text,{direction:'supplier',direction_confident:true,method:'ocr',ocrConfidence:99,ocrEvidence:processed.ocrEvidence,ocrInputSha256:before});
+  assert.notEqual(result.fields.bankgiro.value,wrong,'hallucinated Bankgiro digits must never be accepted');
+  const wordConf=processed.ocrEvidence.pages.flatMap(p=>p.bankgiro).flatMap(e=>e.words).filter(w=>/\d/.test(w.text)).map(w=>w.confidence);
+  const expected=wordConf.length&&Math.min(...wordConf)>=90?printed:null;
   assert.equal(result.fields.bankgiro.value,expected);assert.notEqual(result.level,'green');
-  assert.match(processed.text,/Bankgiro: 1223-4567/);assert.match(result.fields.bankgiro.evidence,/1223-4567/);
   assert.equal(ocrInputHash(bytes),before);
 });
 

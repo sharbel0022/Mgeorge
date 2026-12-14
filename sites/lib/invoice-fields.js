@@ -2,7 +2,7 @@ import {classifyDocument,documentConflicts} from './document-triage.js';
 import {extractInvoiceDetails,invoiceScalarText,invoiceReferenceMentions} from './invoice-details.js';
 import {assessOcrBankgiro} from './ocr-bankgiro-evidence.js';
 import {parseMoney} from './domain';
-const invoiceNumberLabel='(?:faktura[ \\t]*(?:nummer|nr|no)|invoice[ \\t]*(?:number|no))(?=[\\s.:#-]|\\d|$)';
+const invoiceNumberLabel='(?:(?:kredit)?faktura[ \\t]*(?:nummer|nr|no)|fakt\\.?[ \\t]*nr|invoice[ \\t]*(?:number|no|id|#)|credit[ \\t]*(?:note|invoice)[ \\t]*(?:number|no|#)|inv\\.?[ \\t]*(?:no|#))(?=[\\s.:#-]|\\d|$)';
 const validInvoiceIdentifier=value=>/^[\p{L}\p{N}][\p{L}\p{N}/_-]{0,79}$/u.test(value)&&!/^(?:ocr(?:[- /]?(?:nummer|referens))?|faktura(?:nummer|nr)?|fakturadatum|förfallo(?:datum|dag)|förfaller|invoice|date|leverantör|utställare|säljare|supplier|seller|kund|customer|netto|moms|vat|bankgiro|bg|totalbelopp|total|net|att)$/iu.test(value);
 // Only explicitly labelled values are normalized. Original text remains evidence.
 function normalizeInvoiceLayout(input){
@@ -11,11 +11,11 @@ function normalizeInvoiceLayout(input){
   let text=invoiceScalarText(original);
   // Compact character-spaced digits without erasing the separator before a
   // sibling label. Trailing unknown content still goes through full validation.
-  text=text.replace(/((?:fakturadatum|förfallo(?:datum|dag)|förfaller|due\s*date|invoice\s*date|(?<![\p{L}\p{N}/_-])issue[ \t]+date(?=[ \t.:#]|\d|$))[ \t:.]*)([\d \t]+[/.\-][\d \t]+[/.\-][\d \t]+)/giu,(_,label,value)=>label+value.trimEnd().replace(/[ \t]/g,'')+(value.match(/[ \t]+$/)?.[0]||''));
+  text=text.replace(/((?:fakturadatum|fakt\.?[ \t]*datum|utskriftsdatum|f[öo]rfallo(?:datum|dag)|f[öo]rfallod\.?|f[öo]rfaller|betalas[ \t]*senast|oss[ \t]*tillhanda[ \t]*senast|due\s*date|payment[ \t]+due(?:[ \t]+date)?|due[ \t]+on|invoice\s*date|(?<![\p{L}\p{N}/_-])(?:issue[ \t]+date|date[ \t]+of[ \t]+issue|billing[ \t]+date)(?=[ \t.:#]|\d|$))[ \t:.]*)([\d \t]+[/.\-][\d \t]+[/.\-][\d \t]+)/giu,(_,label,value)=>label+value.trimEnd().replace(/[ \t]/g,'')+(value.match(/[ \t]+$/)?.[0]||''));
   text=text.replace(/([,.])[ \t]+(?=\d{2}\b)/g,'$1');
   // PDF drawing order can differ from the visible column order. Text alone
   // cannot assign two numeric values to invoice/OCR headings with certainty.
-  const numberColumn='(?:faktura[ \\t]*(?:nummer|nr|no)|invoice[ \\t]*(?:number|no))',ocrColumn='OCR(?:[- /]?(?:nummer|referens))?';
+  const numberColumn='(?:(?:kredit)?faktura[ \\t]*(?:nummer|nr|no)|fakt\\.?[ \\t]*nr|invoice[ \\t]*(?:number|no|id|#)|inv\\.?[ \\t]*(?:no|#))',ocrColumn='OCR(?:[- /]?(?:nummer|referens))?';
   const otherColumn='(?:kund[ \\t]*(?:nummer|nr)|customer[ \\t]*(?:number|no)|sida|page|fakturadatum|invoice[ \\t]*date|issue[ \\t]+date|förfallo(?:datum|dag)|due[ \\t]*date)';
   const header=new RegExp('(?<![\\p{L}\\p{N}_-])(?:('+numberColumn+')|('+ocrColumn+')|'+otherColumn+')(?=[^\\p{L}\\p{N}_-]|-(?:\\s|$)|$)','giu');
   let ambiguousInvoiceColumns=false,previousEnd=-1,hasNumber=false,hasOcr=false;
@@ -52,11 +52,20 @@ export function validDate(value){
   if(m)s=`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
   return /^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+'T00:00:00Z'))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s?s:null;
 }
+const INVOICE_MONTHS=new Map([['jan','01'],['januari','01'],['january','01'],['feb','02'],['februari','02'],['february','02'],['mar','03'],['mars','03'],['march','03'],['apr','04'],['april','04'],['maj','05'],['may','05'],['jun','06'],['juni','06'],['june','06'],['jul','07'],['juli','07'],['july','07'],['aug','08'],['augusti','08'],['august','08'],['sep','09'],['sept','09'],['september','09'],['okt','10'],['oktober','10'],['oct','10'],['october','10'],['nov','11'],['november','11'],['dec','12'],['december','12']]);
 function invoiceDate(value){
+  const raw=String(value||'').trim();
+  const isoSlash=raw.match(/^(\d{4})[/.](\d{1,2})[/.](\d{1,2})$/);
+  if(isoSlash)return validDate(`${isoSlash[1]}-${isoSlash[2].padStart(2,'0')}-${isoSlash[3].padStart(2,'0')}`);
   // A labelled Swedish D-M-YYYY date is normalized before the existing calendar
   // validation. This does not change the manual-registration validator.
-  const match=String(value).match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
-  return validDate(match?`${match[3]}-${match[2].padStart(2,'0')}-${match[1].padStart(2,'0')}`:value);
+  const match=raw.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+  if(match)return validDate(`${match[3]}-${match[2].padStart(2,'0')}-${match[1].padStart(2,'0')}`);
+  const namedDmy=raw.match(/^(\d{1,2})[ \t]+([a-zåäö]+)\.?[ \t]+(\d{4})$/iu);
+  if(namedDmy){const m=INVOICE_MONTHS.get(namedDmy[2].toLowerCase());if(m)return validDate(`${namedDmy[3]}-${m}-${namedDmy[1].padStart(2,'0')}`);}
+  const namedMdy=raw.match(/^([a-zåäö]+)\.?[ \t]+(\d{1,2}),?[ \t]+(\d{4})$/iu);
+  if(namedMdy){const m=INVOICE_MONTHS.get(namedMdy[1].toLowerCase());if(m)return validDate(`${namedMdy[3]}-${m}-${namedMdy[2].padStart(2,'0')}`);}
+  return validDate(raw);
 }
 function explicitInvoiceCurrency(value){
   const prefix=/^(SEK|EUR|USD|GBP|NOK|DKK)(\.?)(?=[ \t]|$)/i.exec(value);
@@ -94,23 +103,27 @@ export function interpretInvoice(text,{direction=null,direction_confident=false,
     record(key,matches.map(m=>({value:m[1],evidence:m[0]})),convert,!!labels&&[...text.matchAll(labels)].some(m=>!positions.has(m.index)));
   };
   const referenceLabel='(?:OCR(?:[- /]?(?:nummer|referens))?|betalningsreferens|payment reference)';
-  const issuedDateLabel='(?:fakturadatum|faktureringsdatum|invoice\\s*date|(?<![\\p{L}\\p{N}/_-])issue[ \\t]+date(?=[\\s.:#]|\\d|$))';
-  const dueDateLabel='(?:förfallodatum|förfallodag|förfaller|oss\\s*tillhanda\\s*senast|betalas\\s*senast|due\\s*date)';
+  const issuedDateLabel='(?:fakturadatum|faktureringsdatum|fakt\\.?[ \\t]*datum|utskriftsdatum|invoice\\s*date|(?<![\\p{L}\\p{N}/_-])(?:issue[ \\t]+date|date[ \\t]+of[ \\t]+issue|billing[ \\t]+date)(?=[\\s.:#]|\\d|$))';
+  const dueDateLabel='(?:f[öo]rfallodatum|f[öo]rfallodag|f[öo]rfallod\\.?|f[öo]rfaller|oss\\s*tillhanda\\s*senast|betalas\\s*senast|due\\s*date|payment[ \\t]+due(?:[ \\t]+date)?|due[ \\t]+on)';
   // Swedish summa/totalt/belopp summaries need explicit tax qualifiers.
   // Reuse their grammar as sibling boundaries so inline fields stay separate.
-  const taxSummaryPrefix='(?:summa|totalt|belopp)[ \\t]+';
-  const grossTaxSummaryLabel=taxSummaryPrefix+'inkl(?:usive|\\.?)[ \\t]+moms';
-  const netTaxSummaryLabel=taxSummaryPrefix+'exkl(?:usive|\\.?)[ \\t]+moms';
-  const totalLabel='(?:att betala|summa att betala|totalsumma|totalbelopp|fakturabelopp|amount due|'+grossTaxSummaryLabel+'|(?<=^|\\n)[ \\t]*total(?:[ \\t]+amount)?(?![ \\t]+(?:vat|tax|net|moms)\\b)|total(?:[ \\t]+amount)?(?=[ \\t]*:))';
-  // The explicit compound "Summa moms" has the same complete census inline
-  // and at line start. Generic VAT/net words still need a colon inline.
-  const vatLabel='(?:summa[ \\t]+moms|(?<=^|\\n)[ \\t]*(?:total moms|moms(?:belopp)?|(?:total[ \\t]+)?VAT(?:[ \\t]+amount)?)(?![ \\t]*(?:rate\\b|%))|(?<!(?:före|exklusive|inklusive|inkl\\.?|exkl\\.?)[ \\t]+)(?:total moms|moms(?:belopp)?|(?:total[ \\t]+)?VAT(?:[ \\t]+amount)?)(?=[ \\t]*:))';
-  const netLabel='(?:belopp före moms|'+netTaxSummaryLabel+'|(?<=^|\\n)[ \\t]*(?:totalt netto|netto(?:belopp)?|net(?:[ \\t]+amount)?)|(?:totalt netto|netto(?:belopp)?|net(?:[ \\t]+amount)?)(?=[ \\t]*:))';
+  const taxSummaryPrefix='(?:summa|totalt?|belopp)[ \\t]+';
+  const grossTaxSummaryLabel='(?:'+taxSummaryPrefix+'inkl(?:usive|\\.?)[ \\t]+moms|(?:total|amount)[ \\t]+incl(?:uding|\\.?)[ \\t]+vat)';
+  const netTaxSummaryLabel='(?:'+taxSummaryPrefix+'exkl(?:usive|\\.?)[ \\t]+moms|(?:total|amount)[ \\t]+excl(?:uding|\\.?)[ \\t]+vat)';
+  const totalLabel='(?:(?:summa[ \\t]+|totalt[ \\t]+|belopp[ \\t]+)?att betala|totalsumma|totalbelopp|fakturabelopp|amount due|total[ \\t]+due|balance[ \\t]+due|payable[ \\t]+amount|grand[ \\t]+total|invoice[ \\t]+total|'+grossTaxSummaryLabel+'|(?<=^|\\n)[ \\t]*total(?:[ \\t]+amount)?(?![ \\t]+(?:vat|tax|net|moms)\\b)|total(?:[ \\t]+amount)?(?=[ \\t]*:))';
+  // Explicit VAT compounds and valid percentage qualifiers (never damaged
+  // OCR glyphs without an actual %, and never prose sentences) participate
+  // in the complete census.
+  const vatRateQualifier='(?:[ \\t]+\\(?\\d{1,2}(?:[.,]\\d{1,2})?[ \\t]*%\\)?)';
+  const vatRateValueGuard='(?=[ \\t]*[:\\t\\r\\n]|[ \\t]+(?:-?\\d|(?:SEK|EUR|USD|GBP|NOK|DKK)\\b|\\?|oläslig|unreadable))';
+  const vatBase='(?:total moms|moms(?:belopp)?|(?:total[ \\t]+)?VAT(?:[ \\t]+amount)?)';
+  const vatLabel='(?:summa[ \\t]+moms(?:'+vatRateQualifier+vatRateValueGuard+')?|varav[ \\t]+moms(?:'+vatRateQualifier+')?'+vatRateValueGuard+'|(?<=^|\\n)[ \\t]*'+vatBase+'(?:'+vatRateQualifier+vatRateValueGuard+'|(?![ \\t]*(?:rate\\b|%)|'+vatRateQualifier+'(?![ \\t]*[:\\t\\r\\n]|[ \\t]+(?:-?\\d|(?:SEK|EUR|USD|GBP|NOK|DKK)\\b|\\?|oläslig|unreadable))))|(?<!(?:före|exklusive|inklusive|inkl\\.?|exkl\\.?)[ \\t]+)'+vatBase+'(?:'+vatRateQualifier+'(?=[ \\t]*:)|(?=[ \\t]*:)))';
+  const netLabel='(?:belopp före moms|'+netTaxSummaryLabel+'|nettosumma|summa[ \\t]+netto|delsumma(?![ \\t]+inkl(?:usive|\\.?)[ \\t]+moms)|sub[- ]?total|net[ \\t]+total|(?<=^|\\n)[ \\t]*(?:totalt netto|netto(?:belopp)?|net(?:[ \\t]+amount)?)|(?:totalt netto|netto(?:belopp)?|net(?:[ \\t]+amount)?)(?=[ \\t]*:))';
   // A following explicit field label separates values on the same line. Other
   // trailing content remains part of the value and must pass full validation.
   // Reuse the monetary census grammar exactly: a boundary must not discard an
   // occurrence that the field's own collector would never inspect.
-  const siblingLabel='(?:'+invoiceNumberLabel+'|'+referenceLabel+'|'+issuedDateLabel+'|'+dueDateLabel+'|'+totalLabel+'|'+vatLabel+'|'+netLabel+'|bankgirokonto|bankgiro|bg|org(?:anisations)?\\.?[ \\t]*(?:nr|nummer)|organi[sz]ation[ \\t]+number|leverantör|utställare|säljare|supplier|seller|kund|customer|(?:fakturamottagare|bill[ \\t]+to)(?=[ \\t]*:)|valuta|currency)';
+  const siblingLabel='(?:'+invoiceNumberLabel+'|'+referenceLabel+'|'+issuedDateLabel+'|'+dueDateLabel+'|'+totalLabel+'|'+vatLabel+'|'+netLabel+'|bankgirokonto|bankgiro|bg|org(?:anisations)?\\.?[ \\t]*(?:nr|nummer)|organi[sz]ation[ \\t]+number|leverant[öo]r|utställare|säljare|supplier|seller|kund|customer|(?:fakturamottagare|bill[ \\t]+to)(?=[ \\t]*:)|valuta|currency)';
   const sibling=new RegExp('(?:[ \\t]*[;|][ \\t]*|[ \\t]+)(?='+siblingLabel+'(?=[ \\t.:#]|$)|'+issuedDateLabel+'|'+dueDateLabel+')','iu');
   const grabFull=(key,label,convert)=>{
     const invoiceLabel=key==='invoice_number',currencyLabel=key==='currency',dateField=key==='issued_at'||key==='due_at';
@@ -179,7 +192,8 @@ export function interpretInvoice(text,{direction=null,direction_confident=false,
     try{return parseMoney(value);}catch{return null;}
   };
   grabFull('total_cents',totalLabel,money);
-  grabFull('vat_cents',vatLabel,money);
+  let vatRateQualified=false;
+  grabFull('vat_cents',vatLabel,(value,label)=>{if(/%/.test(label))vatRateQualified=true;return money(value);});
   grabFull('net_cents',netLabel,(value,label)=>{
     // "Net 30" (also "Net: 30" or a wrapped value) may be payment terms.
     // A bare English Net needs decimal/currency evidence; Net amount is explicit.
@@ -230,7 +244,7 @@ export function interpretInvoice(text,{direction=null,direction_confident=false,
   // text (including a type/quotation-number label) blocks this inference.
   const otherDocumentType=/(?<![\p{L}\p{N}/_-])(?:offert(?:[ \t]*(?:nummer|nr|no))?|quotation|quote|påminnelse|betalningspåminnelse|(?:order|beställnings|betalnings|leverans)?bekräftelse|confirmation|payment[ \t]+(?:reminder|confirmation)|order[ \t]+confirmation)(?=[\s:.-]|$)/iu.test(layout.original);
   const numberedInvoice=method==='ocr'&&!otherDocumentType&&fields.invoice_number.value!==null?text.match(new RegExp('(?<![\\p{L}\\p{N}/_-])'+invoiceNumberLabel,'iu')):null;
-  const typeEvidence=text.match(/kreditfaktura|credit\s*(?:invoice|note)/i)||text.match(/\bkvitto\b|\breceipt\b/i)||text.match(/\bfaktura\b|\binvoice\b|fakturanr/i)||numberedInvoice;
+  const typeEvidence=text.match(/kreditfaktura|credit\s*(?:invoice|note)/i)||text.match(/\bkvitto\b|\breceipt\b/i)||text.match(/\bfaktura\b|\binvoice\b|fakturanr|fakt\.?[ \t]*nr/i)||numberedInvoice;
   const kind=typeEvidence?/kreditfaktura|credit\s*(?:invoice|note)/i.test(typeEvidence[0])?'credit':/\bkvitto\b|\breceipt\b/i.test(typeEvidence[0])?'receipt':'invoice':'other';
   set('kind',kind,typeEvidence?.[0]);
   // Explicit currency labels are a separate census. A valid inline SEK
@@ -243,6 +257,10 @@ export function interpretInvoice(text,{direction=null,direction_confident=false,
   else if(!explicitCurrency&&!currencies.length&&/\bkr\b/i.test(text))set('currency','SEK','kr',.7);
   if(currencies.length>1){set('currency',null,null,0);issues.push('Flera valutor finns i underlaget.');}
   if(kind==='credit')for(const k of ['total_cents','net_cents','vat_cents'])if(fields[k].value!==null)fields[k].value=Math.abs(fields[k].value);
+  if(vatRateQualified&&fields.vat_cents.value!==null&&fields.net_cents.value!==null&&fields.total_cents.value!==null&&Math.abs(fields.net_cents.value+fields.vat_cents.value-fields.total_cents.value)>1){
+    issues.push('Momsberäkningen stämmer inte med totalbeloppet.');
+    set('vat_cents',null,fields.vat_cents.evidence,0);
+  }
   if(layout.checkedRows.length)for(const key of ['net_cents','vat_cents','total_cents']){
     const sum=layout.checkedRows.reduce((total,row)=>total+row[key],0),printed=fields[key].value;
     if(!Number.isSafeInteger(sum)||printed!==null&&Math.abs((kind==='credit'?Math.abs(sum):sum)-printed)>1)issues.push('Motstridiga artikelrader och fakturasummor. Kontrollera alla tryckta rader och totalsummor.');

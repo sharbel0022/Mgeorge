@@ -26,12 +26,24 @@ export function classifyDocument(input = {}) {
   // Invoice-specific evidence wins over a terms/payroll heading even when OCR
   // cannot read its amount. Uncertain originals must stay in the review queue.
   const possibleInvoice = hasNumber || !!fieldValue(e, 'invoice_number') || hasTotal && ['invoice', 'credit'].includes(kind);
+  const head = text.slice(0, 800);
+  const hasInvoiceHeading = /(?:^|\n)[ \t]*(?:faktura|kreditfaktura|kontantfaktura|invoice|credit[ \t]+(?:note|invoice)|tax[ \t]+invoice)[ \t]*(?:#|\n|$)/iu.test(head);
   let category = kind === 'credit' ? 'credit' : kind === 'invoice' ? 'invoice' : 'unknown';
   let exclude = false, reason = '';
   if (!possibleInvoice && /(?:lönebesked|lönespecifikation|avlöningskvitto|payslip)/i.test(text) && /nettolön|preliminär\s*skatt|net\s*pay/i.test(text)) {
     category = 'payroll'; exclude = true; reason = 'Löneunderlag – inte en leverantörsfaktura.';
   } else if (!possibleInvoice && /^\s*(?:försäljnings[\s\S]{0,50}betalningsvillkor|allmänna\s+(?:köp|avtals|försäljnings)?villkor|terms\s+(?:and\s+conditions|of\s+(?:sale|service)))/i.test(text)) {
     category = 'terms'; exclude = true; reason = 'Avtalsvillkor – ingen ny faktura eller skuld.';
+  } else if (!hasInvoiceHeading && /(?:^|\n)[ \t]*(?:betalningspåminnelse|påminnelse|inkassokrav|inkassovarsel|payment[ \t]+reminder|overdue[ \t]+notice|final[ \t]+notice|dunning[ \t]+notice)[ \t.:!#0-9-]*(?:\n|$)/iu.test(head)) {
+    category = 'reminder'; exclude = true; reason = 'Betalningspåminnelse eller kravbrev – skapar inte en ny faktura eller dubbel skuld.';
+  } else if (!hasInvoiceHeading && /(?:^|\n)[ \t]*(?:betalningsbekräftelse|betalkvitto|utbetalningsbesked|payment[ \t]+confirmation|remittance[ \t]+advice)[ \t.:!#0-9-]*(?:\n|$)/iu.test(head)) {
+    category = 'payment_confirmation'; exclude = true; reason = 'Betalningsbekräftelse – ingen ny faktura eller skuld.';
+  } else if (!hasInvoiceHeading && !possibleInvoice && /(?:^|\n)[ \t]*(?:orderbekräftelse|beställningsbekräftelse|order[ \t]+confirmation|purchase[ \t]+order[ \t]+confirmation)[ \t.:!#0-9-]*(?:\n|$)/iu.test(head)) {
+    category = 'order_confirmation'; exclude = true; reason = 'Orderbekräftelse – ingen ny faktura eller skuld.';
+  } else if (!hasInvoiceHeading && !possibleInvoice && /(?:^|\n)[ \t]*(?:följesedel|leveransbekräftelse|leveransbesked|packsedel|delivery[ \t]+note|packing[ \t]+slip|dispatch[ \t]+note)[ \t.:!#0-9-]*(?:\n|$)/iu.test(head)) {
+    category = 'delivery_note'; exclude = true; reason = 'Följesedel eller leveransbekräftelse – inte en faktura.';
+  } else if (!hasInvoiceHeading && !possibleInvoice && /(?:^|\n)[ \t]*(?:offert|prisförslag|kostnadsförslag|quotation|quote|price[ \t]+estimate)[ \t.:!#0-9-]*(?:\n|$)/iu.test(head)) {
+    category = 'quote'; exclude = true; reason = 'Offert eller prisförslag – inte en faktura.';
   } else if (!possibleInvoice && (meta.inline_decoration === true || d.inline_decoration === true) && /^image\//i.test(d.mime || '') && decorativeName(filename) && !/faktura|invoice|kvitto|receipt|scan/i.test(filename) && text.trim().length < 80 && (!kind || kind === 'other')) {
     category = 'decorative'; exclude = true; reason = 'Logotyp eller dekorativ bild. Originalet finns kvar bland övriga underlag.';
   } else if (kind === 'receipt') {

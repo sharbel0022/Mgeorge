@@ -10,6 +10,7 @@ const config=env as unknown as Record<string,string>;
 const cloudOcrConfigured=()=>config.DOCUMENT_CLOUD_OCR_ENABLED==='true'&&/^[A-Za-z0-9_-]{43}$/.test(config.DOCUMENT_CLOUD_WORKER_TOKEN||'')&&config.DOCUMENT_CLOUD_WORKER_TOKEN!==config.DOCUMENT_WORKER_TOKEN;
 const safe=(message:string)=>Object.assign(Error(message),{safe:true,status:409});
 const normalize=(s:unknown)=>String(s||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+const legalFormRoot=(s:unknown)=>String(s||'').normalize('NFKC').toLowerCase().replace(/\b(?:aktiebolag(?:et)?|ab|handelsbolag|hb|kommanditbolag|kb)\b/gu,'').replace(/[^\p{L}\p{N}]/gu,'');
 const mailbox=(s:unknown)=>String(s||'').match(/[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0].toLowerCase()||'';
 export const counterpartyKey=(direction:string,party:string,org:string)=>JSON.stringify([direction,normalize(org),normalize(party)]);
 // Keep invoice-number separators. Versioned keys avoid collisions with earlier
@@ -151,9 +152,16 @@ export async function processingStatus(owner:string){
   const messages=await db().prepare("SELECT COUNT(*) count FROM customer_messages WHERE owner=? AND status='draft'").bind(owner).first<Row>();
   const cloud=(await companyWorkerConfigured(owner))??cloudOcrConfigured(),cloudSeen=settings?.cloud_worker_seen||'',at=Date.now();
   const recent=(seen:string,window:number)=>{const age=at-Date.parse(seen);return Number.isFinite(age)&&age>=0&&age<window;};
-  const review=await reviewReasons(owner,counts.results.filter(r=>['needs_review','duplicate','failed'].includes(r.state)).reduce((sum,r)=>sum+Number(r.count),0));
-  const observations=await queueObservations(owner,at,settings?.enabled===1,!!(cloud&&recent(cloudSeen,45*60000)||recent(settings?.worker_seen||'',180000)));
-  return {enabled:settings?.enabled===1,auto_register:settings?.auto_register===1,worker_last_seen:settings?.worker_seen||'',worker_online:recent(settings?.worker_seen||'',180000),cloud_ocr_configured:cloud,cloud_worker_last_seen:cloudSeen,cloud_worker_recent:cloud&&recent(cloudSeen,45*60000),cloud_last_completed:settings?.cloud_worker_completed||'',last_processed:settings?.last_cloud_run||'',counts:Object.fromEntries(counts.results.map(r=>[r.state,r.count])),registered:registered?.count||0,aftercheck_pending:pending?.count||0,review_reasons:review,...observations,messages_waiting:messages?.count||0,scheduler_configured:config.DOCUMENT_SCHEDULER_CONFIGURED==='true',schedule_minutes:Number(config.DOCUMENT_SCHEDULE_MINUTES)||60,ocr_mode:cloud?'cloud':'local_computer',limits:{file_bytes:15000000,pdf_cloud_bytes:5000000,pages:10,local_concurrency:1,cloud_concurrency:1}};
+  const reviewTotal=counts.results.filter(r=>['needs_review','duplicate','failed'].includes(r.state)).reduce((sum,r)=>sum+Number(r.count),0);
+  const review=await reviewReasons(owner,reviewTotal);
+  const excludedRow=await db().prepare("SELECT COUNT(*) count FROM document_jobs WHERE owner=? AND state IN ('needs_review','duplicate','failed') AND json_valid(extraction) AND json_extract(extraction,'$.classification.exclude_from_invoice_queue')=1 AND EXISTS(SELECT 1 FROM gmail_sources s WHERE s.owner=document_jobs.owner AND s.document_id=document_jobs.document_id AND s.status<>'rejected')").bind(owner).first<Row>();
+  const localOnline=recent(settings?.worker_seen||'',180000),cloudRecent=!!(cloud&&recent(cloudSeen,45*60000));
+  const observations=await queueObservations(owner,at,settings?.enabled===1,cloudRecent||localOnline);
+  const countsMap=Object.fromEntries(counts.results.map(r=>[r.state,r.count]));
+  const pendingJobs=Number((observations.queue_health as Row).pending||0),readyForRegistration=Number(countsMap.ready||0),registeredCount=registered?.count||0;
+  const stage_summary={ocr_queue_empty:pendingJobs===0,pending_jobs:pendingJobs,awaiting_human_review:reviewTotal,non_invoice_excluded:Number(excludedRow?.count||0),ready_for_registration:readyForRegistration,registered_invoices:registeredCount,all_documents_finished:pendingJobs===0&&reviewTotal===0&&readyForRegistration===0};
+  const worker_status={local_online:localOnline,cloud_configured:cloud,cloud_recent:cloudRecent,any_ocr_worker_available:localOnline||cloudRecent,cloud_schedule_note:cloud&&!cloudRecent?'Moln-OCR styrs av GitHub Actions cron som kan fördröjas flera timmar mellan körningar; lokal OCR-arbetare hanterar kön kontinuerligt när den är online.':null};
+  return {enabled:settings?.enabled===1,auto_register:settings?.auto_register===1,worker_last_seen:settings?.worker_seen||'',worker_online:localOnline,cloud_ocr_configured:cloud,cloud_worker_last_seen:cloudSeen,cloud_worker_recent:cloudRecent,cloud_last_completed:settings?.cloud_worker_completed||'',last_processed:settings?.last_cloud_run||'',counts:countsMap,registered:registeredCount,aftercheck_pending:pending?.count||0,review_reasons:review,stage_summary,worker_status,...observations,messages_waiting:messages?.count||0,scheduler_configured:config.DOCUMENT_SCHEDULER_CONFIGURED==='true',schedule_minutes:Number(config.DOCUMENT_SCHEDULE_MINUTES)||60,ocr_mode:cloud?'cloud':'local_computer',limits:{file_bytes:15000000,pdf_cloud_bytes:5000000,pages:10,local_concurrency:1,cloud_concurrency:1}};
 }
 const extractionRecord=(value:string):Row=>{try{return JSON.parse(value)||{};}catch{return {};}};
 const receiptFor=(owner:string,documentId:string,runId:string,sha256:string,runner:string)=>db().prepare(`SELECT id,created_at FROM document_extractions
@@ -330,7 +338,31 @@ async function finish(owner:string,job:Row,result:{text:string,method:string,con
   Object.assign(extraction,{processing:{runner:job.lease_runner||'local',sha256:job.sha256,version:'document-worker-v3',run_id:runId}});
   const v=Object.fromEntries(fieldNames.map((k:string)=>[k,(extraction.fields as any)[k].value]));
   const key=counterpartyKey(v.direction,v.party,v.organization_number),email=mailbox(v.direction==='customer'?meta.to:meta.from);
-  const trust=await db().prepare('SELECT * FROM invoice_counterparties WHERE owner=? AND identity=? AND email=?').bind(owner,key,email).first<Row>();
+  let trust=await db().prepare('SELECT * FROM invoice_counterparties WHERE owner=? AND identity=? AND email=?').bind(owner,key,email).first<Row>();
+  // Reuse a previously verified counterparty by exact valid organization number
+  // (never by similar company name alone). Auto-registration reuse additionally
+  // requires the same verified sender email, legal-form root, bankgiro and currency.
+  if(!trust&&validOrganization(v.organization_number)){
+    const orgNorm=normalize(v.organization_number);
+    const verifiedRows=(await db().prepare('SELECT * FROM invoice_counterparties WHERE owner=?').bind(owner).all<Row>()).results.filter(row=>{
+      try{const parsed=JSON.parse(row.identity||'[]');return Array.isArray(parsed)&&parsed[0]===v.direction&&parsed[1]===orgNorm;}catch{return false;}
+    });
+    if(verifiedRows.length===1){
+      const match=verifiedRows[0],parsed=JSON.parse(match.identity);
+      const sameLegalRoot=!!v.party&&legalFormRoot(parsed[2])&&legalFormRoot(parsed[2])===legalFormRoot(v.party);
+      if(match.email===email&&sameLegalRoot&&v.bankgiro&&match.bankgiro===v.bankgiro&&match.currency===v.currency){
+        trust=match;
+      }else{
+        extraction.counterparty_registry_match={
+          status:match.email===email?'exact_org_party_differs':'exact_org_different_sender',
+          organization_number:v.organization_number,
+          bankgiro_matches:!!v.bankgiro&&match.bankgiro===v.bankgiro,
+          currency_matches:match.currency===v.currency,
+          verified_at:match.verified_at,
+        };
+      }
+    }
+  }
   if(trust){
     if(v.bankgiro!==trust.bankgiro||trust.currency!==v.currency){extraction.issues.push('Betalningskonto eller valuta avviker från den verifierade motparten.');if(extraction.level==='green')extraction.level='yellow';}
     else if(result.method==='pdf'&&v.currency==='SEK'&&trust.bankgiro&&extraction.fields.currency.confidence===.7){

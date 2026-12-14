@@ -22,6 +22,7 @@
     "@hookform/resolvers": "^5.7.1",
     "@noble/hashes": "2.4.0",
     "@shadcn/react": "^0.3.0",
+    "@tesseract.js-data/eng": "1.0.0",
     "@tesseract.js-data/swe": "1.0.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",

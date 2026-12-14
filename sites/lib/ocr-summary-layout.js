@@ -1,11 +1,11 @@
 // Planning only: callers retain every original OCR word and run the complete
 // field census afterwards. This never validates or repairs a printed value.
 const normalize=value=>String(value).normalize('NFKC').replace(/[ \t]+/g,' ').trim();
-const netLabel=/^(?:netto(?:belopp)?|totalt netto|net amount|(?:summa|totalt|belopp) exkl(?:usive|\.)? moms|belopp före moms)\s*[:.]?$/iu;
-const totalLabel=/^(?:(?:summa )?att betala|fakturabelopp|totalbelopp|totalsumma|amount due)\s*:?\s*(?:SEK|EUR|USD|GBP|NOK|DKK)?$/iu;
+const netLabel=/^(?:netto(?:belopp)?|nettosumma|summa netto|totalt netto|net(?: amount| total)?|delsumma(?! inkl(?:usive|\.)? moms)|sub[- ]?total|belopp före moms|(?:summa|totalt?|belopp) exkl(?:usive|\.)? moms|(?:total|amount) excl(?:uding|\.)? vat)\s*[:.]?$/iu;
+const totalLabel=/^(?:(?:summa |totalt |belopp )?att betala|fakturabelopp|totalbelopp|totalsumma|amount due|total due|balance due|payable amount|grand total|invoice total|(?:summa|totalt?|belopp) inkl(?:usive|\.)? moms|(?:total|amount) incl(?:uding|\.)? vat)\s*:?\s*(?:SEK|EUR|USD|GBP|NOK|DKK)?$/iu;
 // A damaged rate is retained verbatim in this cell; it still fails the parser's
 // whole-value validation. It must not erase independently printed net/gross.
-const vatOccurrence=/^(?:summa moms|total moms|moms(?:belopp)?|(?:total )?VAT(?: amount)?)(?=[\s:(]|$)/iu;
+const vatOccurrence=/^(?:summa moms|total moms|varav moms|moms(?:belopp)?|(?:total )?VAT(?: amount)?)(?=[\s:(]|$)/iu;
 const printedMoney=/^(?:(?:SEK|EUR|USD|GBP|NOK|DKK)\s+)?-?(?:\d+|\d{1,3}(?: \d{3})+|\d{1,3}(?:,\d{3})+)\s*[.,]\d{2}(?:\s+(?:SEK|EUR|USD|GBP|NOK|DKK|kr))?$/iu;
 const description=/^(?:beskrivning|benämning|artikelbeskrivning|description|item|product|service)[:.]?$/iu;
 const intersects=(a,b)=>a.x0<b.x1&&a.x1>b.x0&&a.y0<b.y1&&a.y1>b.y0;

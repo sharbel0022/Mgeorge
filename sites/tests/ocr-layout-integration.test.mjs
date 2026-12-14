@@ -13,7 +13,7 @@ async function fixture(t,sample,{failure=null}={}){
   t.after(()=>{delete globalThis[key];if(prior===undefined)delete globalThis.HTMLCanvasElement;else globalThis.HTMLCanvasElement=prior;});
   const ocr=data(`const state=globalThis[${JSON.stringify(key)}];export const PSM={AUTO:'3'};export async function createWorker(){return {async setParameters(params){state.mode=params.tessedit_pageseg_mode;if(state.failure==='configuration')throw Error('Synthetic configuration failure');},async recognize(){if(state.failure==='recognition')throw Error('Synthetic recognition failure');return {data:state.data};},async terminate(){state.terminated++;}};}`);
   let source=stripTypeScriptTypes(readFileSync(new URL('../lib/local-ocr.ts',import.meta.url),'utf8'),{mode:'transform'});
-  for(const [from,to] of Object.entries({'tesseract.js':ocr,'./pdf-text.js':new URL('../lib/pdf-text.js',import.meta.url).href,'./ocr-bankgiro-evidence.js':new URL('../lib/ocr-bankgiro-evidence.js',import.meta.url).href,'./ocr-layout.js':new URL('../lib/ocr-layout.js',import.meta.url).href}))for(const q of ["'",'"'])source=source.replaceAll(q+from+q,JSON.stringify(to));
+  for(const [from,to] of Object.entries({'tesseract.js':ocr,'./pdf-text.js':new URL('../lib/pdf-text.js',import.meta.url).href,'./ocr-bankgiro-evidence.js':new URL('../lib/ocr-bankgiro-evidence.js',import.meta.url).href,'./ocr-layout.js':new URL('../lib/ocr-layout.js',import.meta.url).href,'./ocr-preprocess.js':new URL('../lib/ocr-preprocess.js',import.meta.url).href}))for(const q of ["'",'"'])source=source.replaceAll(q+from+q,JSON.stringify(to));
   return {api:await import(data(source)),state};
 }
 

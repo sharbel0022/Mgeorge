@@ -1,34 +1,114 @@
 import {createRequire} from 'node:module';
+import {copyFileSync,existsSync,mkdirSync,renameSync,statSync} from 'node:fs';
 import {dirname,join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {randomUUID} from 'node:crypto';
 import {createCanvas,loadImage} from '@napi-rs/canvas';
 import {createWorker,PSM} from 'tesseract.js';
 import {imageDimensions} from './image-dimensions.js';
-import {ocrRasterSize} from './ocr-raster-size.js';
 import {ocrInputHash,collectOcrBankgiroPage,bindOcrBankgiroEvidence} from '../sites/lib/ocr-bankgiro-evidence.js';
 import {recognizeInvoicePage,reconstructOcrLayout} from '../sites/lib/ocr-layout.js';
+import {preprocessCanvasForOcr,rotateCanvas90} from '../sites/lib/ocr-preprocess.js';
+import {interpretInvoice} from './invoice-extraction.js';
 import {reconstructPdfText,pdfPageNeedsOpticalText} from './pdf-text.js';
 import {getDocument,OPS} from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 const require=createRequire(import.meta.url);
+const CORE_FIELDS=['invoice_number','party','organization_number','issued_at','due_at','total_cents','vat_cents','net_cents','currency'];
+const BANKGIRO_LABEL=/(?<![\p{L}\p{N}/_-])(?:bankgirokonto|bankgiro|bg)(?=[\s.:#]|$)/iu;
 let ocr;
-async function recognize(canvas,page=1){
-  // Give small glyphs more sampling resolution without discarding gray/color
-  // detail. Keep the original raster size when 1.5x would exceed the pixel cap.
-  const size=ocrRasterSize(canvas.width,canvas.height);
-  if(size.width!==canvas.width||size.height!==canvas.height){
-    const enlarged=createCanvas(size.width,size.height),context=enlarged.getContext('2d');
-    context.imageSmoothingQuality='high';context.drawImage(canvas,0,0,size.width,size.height);canvas=enlarged;
-  }
-  if(!ocr){
-    ocr=await createWorker('swe',1,{langPath:require('@tesseract.js-data/swe').langPath,cacheMethod:'none',logger:()=>{},errorHandler:()=>{}});
-    await ocr.setParameters({tessedit_pageseg_mode:PSM.AUTO});
-  }
-  const data=await recognizeInvoicePage(ocr,canvas.toBuffer('image/png'));
-  const layout=reconstructOcrLayout(data.text,data.blocks);
-  return {text:layout.text,confidence:data.confidence,pageEvidence:collectOcrBankgiroPage(layout.text,layout.blocks,page)};
+
+function ensureLocalLangDir(){
+  const sweRoot=dirname(require.resolve('@tesseract.js-data/swe/package.json'));
+  const sweBest=join(sweRoot,'4.0.0_best_int','swe.traineddata.gz');
+  const sweSrc=existsSync(sweBest)?sweBest:join(require('@tesseract.js-data/swe').langPath,'swe.traineddata.gz');
+  let engSrc=null;
+  try{
+    const engRoot=dirname(require.resolve('@tesseract.js-data/eng/package.json'));
+    const engBest=join(engRoot,'4.0.0_best_int','eng.traineddata.gz');
+    engSrc=existsSync(engBest)?engBest:join(require('@tesseract.js-data/eng').langPath,'eng.traineddata.gz');
+  }catch{engSrc=null;}
+  if(!engSrc||!existsSync(engSrc))return {langs:'swe',langPath:dirname(sweSrc)};
+  const cacheDir=join(tmpdir(),'mg-fakturakoll-ocr-lang-v1');
+  try{
+    mkdirSync(cacheDir,{recursive:true});
+    for(const [name,src] of [['swe.traineddata.gz',sweSrc],['eng.traineddata.gz',engSrc]]){
+      const dest=join(cacheDir,name),wantSize=statSync(src).size;
+      if(existsSync(dest)&&statSync(dest).size===wantSize)continue;
+      const temp=join(cacheDir,`${name}.${process.pid}.${randomUUID()}.tmp`);
+      copyFileSync(src,temp);
+      try{renameSync(temp,dest);}catch{/* Another concurrent worker won the atomic rename. */}
+    }
+    return {langs:['swe','eng'],langPath:cacheDir};
+  }catch{return {langs:'swe',langPath:dirname(sweSrc)};}
 }
+
+function scoreObservation(layout,confidence,pageEvidence,inputSha256){
+  const text=layout.text||'';
+  const evidence=bindOcrBankgiroEvidence(inputSha256,text,[pageEvidence]);
+  const parsed=interpretInvoice(text,{direction:'supplier',direction_confident:false,method:'ocr',ocrConfidence:confidence||0,ocrEvidence:evidence,ocrInputSha256:inputSha256});
+  const coreCount=CORE_FIELDS.filter(key=>parsed.fields[key]?.value!=null).length;
+  const hasRef=parsed.fields.reference?.value!=null?1:0;
+  const hasBgLabel=BANKGIRO_LABEL.test(text);
+  const bgAccepted=parsed.fields.bankgiro?.value!=null?1:0;
+  const kindValid=['invoice','credit'].includes(parsed.fields.kind?.value)?1:0;
+  const invalidCount=parsed.issues.filter(issue=>/Ogiltigt|Motstridiga|Momsberäkningen|oklar mellan/.test(issue)).length;
+  // Prefer complete, conflict-free extraction; break ties by Bankgiro proof and confidence.
+  const score=coreCount*20+kindValid*8+hasRef*6+bgAccepted*10-invalidCount*12+(Number.isFinite(confidence)?confidence/25:0);
+  return {score,coreCount,hasBgLabel,bgAccepted,invalidCount,confidence:confidence||0};
+}
+
+async function recognizeSingle(canvas,page,inputSha256,psm=PSM.AUTO,useRotateRetry=false){
+  await ocr.setParameters({tessedit_pageseg_mode:psm,user_defined_dpi:'300'});
+  const png=canvas.toBuffer('image/png');
+  const data=useRotateRetry?await recognizeInvoicePage(ocr,png):(await ocr.recognize(png,{},{text:true,blocks:true})).data;
+  const layout=reconstructOcrLayout(data.text,data.blocks);
+  const pageEvidence=collectOcrBankgiroPage(layout.text,layout.blocks,page);
+  const metrics=scoreObservation(layout,data.confidence,pageEvidence,inputSha256);
+  return {text:layout.text,confidence:data.confidence,pageEvidence,hasBlocks:Array.isArray(data.blocks)&&data.blocks.length>0,...metrics};
+}
+
+async function recognize(canvas,page=1,inputSha256=''){
+  const prep=preprocessCanvasForOcr(canvas,createCanvas);
+  if(!ocr){
+    const {langs,langPath}=ensureLocalLangDir();
+    ocr=await createWorker(langs,1,{langPath,cacheMethod:'none',logger:()=>{},errorHandler:()=>{}});
+    await ocr.setParameters({tessedit_pageseg_mode:PSM.AUTO,user_defined_dpi:'300'});
+  }
+  let best=await recognizeSingle(prep.canvas,page,inputSha256,PSM.AUTO,true);
+  let bestCanvas=prep.canvas;
+  let bestSource=canvas;
+  const done=candidate=>candidate.coreCount>=9&&candidate.invalidCount===0&&(!candidate.hasBgLabel||candidate.bgAccepted===1)&&candidate.confidence>=75;
+  // Blank pages and synthetic mock workers without word geometry finish in one pass.
+  if(prep.metrics.blank||done(best)||(!best.hasBlocks&&best.confidence>=90&&best.text.trim().length>0)){
+    return {text:best.text,confidence:best.confidence,pageEvidence:best.pageEvidence};
+  }
+  // Orientation recovery for 90°/270°/180° pages when initial pass has very few fields.
+  if(best.coreCount<3){
+    for(const deg of [90,270,180]){
+      const rotated=rotateCanvas90(canvas,deg,createCanvas);
+      const rotPrep=preprocessCanvasForOcr(rotated,createCanvas);
+      const candidate=await recognizeSingle(rotPrep.canvas,page,inputSha256,PSM.AUTO,false);
+      if(candidate.score>best.score){best=candidate;bestCanvas=rotPrep.canvas;bestSource=rotated;}
+      if(best.coreCount>=6&&best.confidence>=70)break;
+    }
+  }
+  // Layout fallback: SPARSE_TEXT prevents multi-column header rows from merging across gaps.
+  if(!done(best)&&(best.coreCount<9||best.invalidCount>0||(best.hasBgLabel&&!best.bgAccepted)||best.confidence<75)){
+    const sparse=await recognizeSingle(bestCanvas,page,inputSha256,PSM.SPARSE_TEXT,false);
+    if(sparse.score>best.score)best=sparse;
+  }
+  // Noise/blur fallback: gentle denoise + unsharp mask for degraded scans.
+  if(!done(best)&&(best.coreCount<8||best.confidence<72)){
+    const enhanced=preprocessCanvasForOcr(bestSource,createCanvas,{denoise:true,sharpen:true});
+    const candidate=await recognizeSingle(enhanced.canvas,page,inputSha256,PSM.AUTO,false);
+    if(candidate.score>best.score)best=candidate;
+  }
+  return {text:best.text,confidence:best.confidence,pageEvidence:best.pageEvidence};
+}
+
 // Language packages each have a separate directory. Resolve local files using
-// the package's documented langPath rather than making network OCR requests.
+// the package's documented paths rather than making network OCR requests.
 async function run(workerData){
   const bytes=new Uint8Array(workerData.bytes);
   if(bytes.length>15_000_000)throw Error('size');
@@ -38,7 +118,7 @@ async function run(workerData){
     const image=await loadImage(Buffer.from(bytes));
     if(image.width*image.height>12_000_000)throw Error('pixels');
     const canvas=createCanvas(image.width,image.height);canvas.getContext('2d').drawImage(image,0,0);
-    const result=await recognize(canvas);
+    const result=await recognize(canvas,1,inputSha256);
     return {pageCount:1,text:result.text,confidence:result.confidence,method:'ocr',ocrEvidence:bindOcrBankgiroEvidence(inputSha256,result.text,[result.pageEvidence])};
   }
   const loading=getDocument({data:bytes,isEvalSupported:false,useSystemFonts:true,disableFontFace:true,verbosity:0});
@@ -65,7 +145,7 @@ async function run(workerData){
         if(view.width*view.height>12_000_000)throw Error('pixels');
         const canvas=createCanvas(Math.ceil(view.width),Math.ceil(view.height));
         await page.render({canvasContext:canvas.getContext('2d'),viewport:view}).promise;
-        const result=await recognize(canvas,n);pageText=result.text;pageEvidence=result.pageEvidence;confidence=Math.min(confidence,result.confidence);
+        const result=await recognize(canvas,n,inputSha256);pageText=result.text;pageEvidence=result.pageEvidence;confidence=Math.min(confidence,result.confidence);
       }
       wordPages.push(pageEvidence);
       text+=(n>1?'\f\n':'')+pageText+'\n';if(text.length>150000)throw Error('text');

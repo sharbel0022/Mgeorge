@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 
 export const repositoryRoot = fileURLToPath(new URL('../../', import.meta.url));
-const guard = fileURLToPath(new URL('../saas-test-isolation.mjs', import.meta.url));
+const guard = new URL('../saas-test-isolation.mjs', import.meta.url).href;
 const totalNames = ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo'];
 export const sha256 = value => createHash('sha256').update(value).digest('hex');
 

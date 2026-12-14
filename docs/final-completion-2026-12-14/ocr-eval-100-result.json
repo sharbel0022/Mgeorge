@@ -1,0 +1,1345 @@
+{
+  "corpusVersion": "mgeorge-frozen-eval-100-2026-12-14-v1",
+  "corpusSha256": "6bae5eb40b3f7689b5fef5e67e73c6f6e3baae0bcbf7f354ace53d11396d5fbc",
+  "measuredAt": "2026-12-14T17:42:34.865Z",
+  "baselineCommit": "a8234a2815e6148a93f28399b1d62a4d2c984355",
+  "arms": {
+    "A_baseline": {
+      "arm": "baseline-a8234a2",
+      "normal": {
+        "documents": 100,
+        "mandatory10": {
+          "precision": 100,
+          "recall": 65,
+          "completeDocs": 1,
+          "completePct": 1,
+          "falseGreen": 0
+        },
+        "all13": {
+          "precision": 99.89,
+          "recall": 72.62,
+          "completeDocs": 1,
+          "completePct": 1,
+          "falseGreen": 0
+        },
+        "manualReviewPct": 100,
+        "timingMs": {
+          "total": 186382,
+          "avg": 1864,
+          "median": 2033,
+          "p95": 2940
+        },
+        "byFamily": {
+          "pdf-native-multipage": {
+            "docs": 7,
+            "mandComplete": "0/7",
+            "mandRecall": 87.14,
+            "mandPrecision": 100,
+            "all13Complete": "0/7",
+            "all13Recall": 90.11,
+            "avgMs": 560
+          },
+          "pdf-native": {
+            "docs": 13,
+            "mandComplete": "0/13",
+            "mandRecall": 66.15,
+            "mandPrecision": 100,
+            "all13Complete": "0/13",
+            "all13Recall": 73.96,
+            "avgMs": 553
+          },
+          "pdf-scan": {
+            "docs": 7,
+            "mandComplete": "0/7",
+            "mandRecall": 58.57,
+            "mandPrecision": 100,
+            "all13Complete": "0/7",
+            "all13Recall": 68.13,
+            "avgMs": 2240
+          },
+          "pdf-scan-multipage": {
+            "docs": 7,
+            "mandComplete": "1/7",
+            "mandRecall": 78.57,
+            "mandPrecision": 100,
+            "all13Complete": "1/7",
+            "all13Recall": 83.52,
+            "avgMs": 2893
+          },
+          "raster-clean": {
+            "docs": 11,
+            "mandComplete": "0/11",
+            "mandRecall": 61.82,
+            "mandPrecision": 100,
+            "all13Complete": "0/11",
+            "all13Recall": 69.93,
+            "avgMs": 2033
+          },
+          "raster-twocol": {
+            "docs": 5,
+            "mandComplete": "0/5",
+            "mandRecall": 62,
+            "mandPrecision": 100,
+            "all13Complete": "0/5",
+            "all13Recall": 70.77,
+            "avgMs": 1981
+          },
+          "raster-rot-90": {
+            "docs": 4,
+            "mandComplete": "0/4",
+            "mandRecall": 80,
+            "mandPrecision": 100,
+            "all13Complete": "0/4",
+            "all13Recall": 82.69,
+            "avgMs": 1874
+          },
+          "raster-rot-180": {
+            "docs": 4,
+            "mandComplete": "0/4",
+            "mandRecall": 60,
+            "mandPrecision": 100,
+            "all13Complete": "0/4",
+            "all13Recall": 69.23,
+            "avgMs": 2548
+          },
+          "raster-rot-270": {
+            "docs": 4,
+            "mandComplete": "0/4",
+            "mandRecall": 52.5,
+            "mandPrecision": 100,
+            "all13Complete": "0/4",
+            "all13Recall": 63.46,
+            "avgMs": 2613
+          },
+          "raster-skewed": {
+            "docs": 12,
+            "mandComplete": "0/12",
+            "mandRecall": 58.33,
+            "mandPrecision": 100,
+            "all13Complete": "0/12",
+            "all13Recall": 66.03,
+            "avgMs": 1895
+          },
+          "raster-low-contrast": {
+            "docs": 5,
+            "mandComplete": "0/5",
+            "mandRecall": 56,
+            "mandPrecision": 100,
+            "all13Complete": "0/5",
+            "all13Recall": 66.15,
+            "avgMs": 2026
+          },
+          "raster-shadow": {
+            "docs": 5,
+            "mandComplete": "0/5",
+            "mandRecall": 70,
+            "mandPrecision": 100,
+            "all13Complete": "0/5",
+            "all13Recall": 76.92,
+            "avgMs": 2072
+          },
+          "raster-lowres": {
+            "docs": 8,
+            "mandComplete": "0/8",
+            "mandRecall": 67.5,
+            "mandPrecision": 100,
+            "all13Complete": "0/8",
+            "all13Recall": 75,
+            "avgMs": 1612
+          },
+          "raster-noisy-jpeg": {
+            "docs": 8,
+            "mandComplete": "0/8",
+            "mandRecall": 55,
+            "mandPrecision": 100,
+            "all13Complete": "0/8",
+            "all13Recall": 64.42,
+            "avgMs": 2850
+          }
+        },
+        "incompleteCases": [
+          {
+            "id": "eval-001",
+            "family": "pdf-native-multipage",
+            "wrong": [
+              "vat_cents(want=1077500,got=null)"
+            ]
+          },
+          {
+            "id": "eval-002",
+            "family": "pdf-native",
+            "wrong": [
+              "invoice_number(want=F26-001001,got=null)",
+              "net_cents(want=2820000,got=null)",
+              "vat_cents(want=705000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-003",
+            "family": "pdf-native",
+            "wrong": [
+              "invoice_number(want=F26-001002,got=null)",
+              "issued_at(want=2026-03-03,got=null)",
+              "net_cents(want=4490000,got=null)",
+              "total_cents(want=5612500,got=null)",
+              "vat_cents(want=1122500,got=null)"
+            ]
+          },
+          {
+            "id": "eval-004",
+            "family": "pdf-native-multipage",
+            "wrong": [
+              "vat_cents(want=141600,got=null)"
+            ]
+          },
+          {
+            "id": "eval-005",
+            "family": "pdf-native",
+            "wrong": [
+              "invoice_number(want=F26-001004,got=null)",
+              "net_cents(want=4020000,got=null)",
+              "vat_cents(want=241200,got=null)"
+            ]
+          },
+          {
+            "id": "eval-006",
+            "family": "pdf-native",
+            "wrong": [
+              "invoice_number(want=F26-001005,got=null)"
+            ]
+          },
+          {
+            "id": "eval-007",
+            "family": "pdf-native-multipage",
+            "wrong": [
+              "vat_cents(want=157500,got=null)"
+            ]
+          },
+          {
+            "id": "eval-008",
+            "family": "pdf-native",
+            "wrong": [
+              "due_at(want=2026-09-07,got=null)",
+              "invoice_number(want=F26-001007,got=null)",
+              "issued_at(want=2026-08-08,got=null)",
+              "net_cents(want=3480000,got=null)",
+              "vat_cents(want=870000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-009",
+            "family": "pdf-native",
+            "wrong": [
+              "invoice_number(want=F26-001008,got=null)"
+            ]
+          },
+          {
+            "id": "eval-010",
+            "family": "pdf-native-multipage",
+            "wrong": [
+              "vat_cents(want=438000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-011",
+            "family": "pdf-native",
+            "wrong": [
+              "invoice_number(want=F26-001010,got=null)",
+              "issued_at(want=2026-11-11,got=null)",
+              "net_cents(want=3090000,got=null)",
+              "total_cents(want=3275400,got=null)",
+              "vat_cents(want=185400,got=null)"
+            ]
+          },
+          {
+            "id": "eval-012",
+            "family": "pdf-native",
+            "wrong": [
+              "invoice_number(want=F26-001011,got=null)"
+            ]
+          },
+          {
+            "id": "eval-013",
+            "family": "pdf-native-multipage",
+            "wrong": [
+              "vat_cents(want=1180000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-014",
+            "family": "pdf-native",
+            "wrong": [
+              "due_at(want=2026-04-13,got=null)",
+              "invoice_number(want=F26-001013,got=null)",
+              "issued_at(want=2026-03-14,got=null)",
+              "net_cents(want=4820000,got=null)",
+              "total_cents(want=6025000,got=null)",
+              "vat_cents(want=1205000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-015",
+            "family": "pdf-native",
+            "wrong": [
+              "invoice_number(want=F26-001014,got=null)",
+              "issued_at(want=2026-04-15,got=null)",
+              "net_cents(want=440000,got=null)",
+              "total_cents(want=550000,got=null)",
+              "vat_cents(want=110000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-016",
+            "family": "pdf-native-multipage",
+            "wrong": [
+              "vat_cents(want=22800,got=null)"
+            ]
+          },
+          {
+            "id": "eval-017",
+            "family": "pdf-native",
+            "wrong": [
+              "invoice_number(want=KR-001016,got=null)",
+              "net_cents(want=1920000,got=null)",
+              "vat_cents(want=115200,got=null)"
+            ]
+          },
+          {
+            "id": "eval-018",
+            "family": "pdf-native",
+            "wrong": [
+              "due_at(want=2026-08-17,got=null)",
+              "invoice_number(want=F26-001017,got=null)",
+              "issued_at(want=2026-07-18,got=null)"
+            ]
+          },
+          {
+            "id": "eval-019",
+            "family": "pdf-native-multipage",
+            "wrong": [
+              "due_at(want=2026-09-18,got=null)",
+              "issued_at(want=2026-08-19,got=null)",
+              "vat_cents(want=397500,got=null)"
+            ]
+          },
+          {
+            "id": "eval-020",
+            "family": "pdf-native",
+            "wrong": [
+              "invoice_number(want=F26-001019,got=null)",
+              "net_cents(want=1570000,got=null)",
+              "vat_cents(want=392500,got=null)"
+            ]
+          },
+          {
+            "id": "eval-021",
+            "family": "pdf-scan",
+            "wrong": [
+              "invoice_number(want=F26-001020,got=null)"
+            ]
+          },
+          {
+            "id": "eval-022",
+            "family": "pdf-scan-multipage",
+            "wrong": [
+              "vat_cents(want=421200,got=null)"
+            ]
+          },
+          {
+            "id": "eval-023",
+            "family": "pdf-scan",
+            "wrong": [
+              "invoice_number(want=F26-001022,got=null)",
+              "issued_at(want=2026-01-23,got=null)",
+              "net_cents(want=4220000,got=null)",
+              "total_cents(want=4473200,got=null)",
+              "vat_cents(want=253200,got=null)"
+            ]
+          },
+          {
+            "id": "eval-025",
+            "family": "pdf-scan",
+            "wrong": [
+              "invoice_number(want=001224,got=null)",
+              "organization_number(want=5569182990,got=null)",
+              "vat_cents(want=535000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-026",
+            "family": "pdf-scan-multipage",
+            "wrong": [
+              "net_cents(want=740000,got=null)",
+              "vat_cents(want=185000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-027",
+            "family": "pdf-scan",
+            "wrong": [
+              "invoice_number(want=F26-001026,got=null)",
+              "issued_at(want=2026-05-03,got=null)",
+              "net_cents(want=1730000,got=null)",
+              "total_cents(want=2162500,got=null)",
+              "vat_cents(want=432500,got=null)"
+            ]
+          },
+          {
+            "id": "eval-028",
+            "family": "pdf-scan-multipage",
+            "wrong": [
+              "due_at(want=2026-07-04,got=null)",
+              "issued_at(want=2026-06-04,got=null)",
+              "vat_cents(want=372000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-029",
+            "family": "pdf-scan",
+            "wrong": [
+              "due_at(want=2026-08-04,got=null)",
+              "invoice_number(want=F26-001028,got=null)",
+              "issued_at(want=2026-07-05,got=null)",
+              "net_cents(want=2450000,got=null)",
+              "total_cents(want=2597000,got=null)",
+              "vat_cents(want=147000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-030",
+            "family": "pdf-scan-multipage",
+            "wrong": [
+              "issued_at(want=2026-08-06,got=null)",
+              "net_cents(want=1860000,got=null)",
+              "total_cents(want=1860000,got=null)",
+              "vat_cents(want=0,got=null)"
+            ]
+          },
+          {
+            "id": "eval-031",
+            "family": "pdf-scan",
+            "wrong": [
+              "invoice_number(want=001230,got=null)",
+              "issued_at(want=2026-09-07,got=null)",
+              "net_cents(want=1030000,got=null)",
+              "organization_number(want=5595748665,got=null)",
+              "total_cents(want=1287500,got=null)",
+              "vat_cents(want=257500,got=null)"
+            ]
+          },
+          {
+            "id": "eval-032",
+            "family": "pdf-scan-multipage",
+            "wrong": [
+              "issued_at(want=2026-10-08,got=null)",
+              "net_cents(want=1680000,got=null)",
+              "total_cents(want=2100000,got=null)",
+              "vat_cents(want=420000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-033",
+            "family": "pdf-scan",
+            "wrong": [
+              "due_at(want=2026-12-09,got=null)",
+              "invoice_number(want=F26-001032,got=null)",
+              "issued_at(want=2026-11-09,got=null)"
+            ]
+          },
+          {
+            "id": "eval-034",
+            "family": "pdf-scan-multipage",
+            "wrong": [
+              "vat_cents(want=42000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-035",
+            "family": "raster-clean",
+            "wrong": [
+              "bankgiro(want=714-8205,got=null)",
+              "invoice_number(want=F26-001034,got=null)",
+              "issued_at(want=2026-02-11,got=null)",
+              "net_cents(want=3920000,got=null)",
+              "total_cents(want=4155200,got=null)",
+              "vat_cents(want=235200,got=null)"
+            ]
+          },
+          {
+            "id": "eval-036",
+            "family": "raster-clean",
+            "wrong": [
+              "invoice_number(want=F26-001035,got=null)"
+            ]
+          },
+          {
+            "id": "eval-037",
+            "family": "raster-twocol",
+            "wrong": [
+              "issued_at(want=2026-04-13,got=null)",
+              "organization_number(want=5565648556,got=null)",
+              "vat_cents(want=207500,got=null)"
+            ]
+          },
+          {
+            "id": "eval-038",
+            "family": "raster-clean",
+            "wrong": [
+              "due_at(want=2026-06-13,got=null)",
+              "invoice_number(want=F26-001037,got=null)",
+              "issued_at(want=2026-05-14,got=null)",
+              "net_cents(want=1950000,got=null)",
+              "vat_cents(want=487500,got=null)"
+            ]
+          },
+          {
+            "id": "eval-039",
+            "family": "raster-clean",
+            "wrong": [
+              "due_at(want=2026-07-15,got=null)",
+              "invoice_number(want=F26-001038,got=null)",
+              "issued_at(want=2026-06-15,got=null)",
+              "net_cents(want=1700000,got=null)",
+              "total_cents(want=2125000,got=null)",
+              "vat_cents(want=425000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-040",
+            "family": "raster-twocol",
+            "wrong": [
+              "issued_at(want=2026-07-16,got=null)",
+              "organization_number(want=5568971880,got=null)",
+              "vat_cents(want=44400,got=null)"
+            ]
+          },
+          {
+            "id": "eval-041",
+            "family": "raster-clean",
+            "wrong": [
+              "invoice_number(want=F26-001040,got=null)",
+              "net_cents(want=3610000,got=null)",
+              "vat_cents(want=216600,got=null)"
+            ]
+          },
+          {
+            "id": "eval-042",
+            "family": "raster-clean",
+            "wrong": [
+              "invoice_number(want=F26-001041,got=null)"
+            ]
+          },
+          {
+            "id": "eval-043",
+            "family": "raster-twocol",
+            "wrong": [
+              "invoice_number(want=001242,got=null)",
+              "issued_at(want=2026-10-19,got=null)",
+              "net_cents(want=2420000,got=null)",
+              "party(want=Blekinge Marinteknik AB,got=null)",
+              "total_cents(want=3025000,got=null)",
+              "vat_cents(want=605000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-044",
+            "family": "raster-clean",
+            "wrong": [
+              "invoice_number(want=F26-001043,got=null)",
+              "net_cents(want=4500000,got=null)",
+              "vat_cents(want=1125000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-045",
+            "family": "raster-clean",
+            "wrong": [
+              "invoice_number(want=F26-001044,got=null)",
+              "issued_at(want=2026-01-21,got=null)",
+              "net_cents(want=4630000,got=null)",
+              "total_cents(want=5787500,got=null)",
+              "vat_cents(want=1157500,got=null)"
+            ]
+          },
+          {
+            "id": "eval-046",
+            "family": "raster-twocol",
+            "wrong": [
+              "invoice_number(want=001245,got=null)",
+              "issued_at(want=2026-02-22,got=null)",
+              "net_cents(want=680000,got=null)",
+              "party(want=Scandinavian Parts Supply AB,got=null)",
+              "total_cents(want=761600,got=null)",
+              "vat_cents(want=81600,got=null)"
+            ]
+          },
+          {
+            "id": "eval-047",
+            "family": "raster-clean",
+            "wrong": [
+              "invoice_number(want=F26-001046,got=null)",
+              "issued_at(want=2026-03-23,got=null)",
+              "net_cents(want=2640000,got=null)",
+              "total_cents(want=2798400,got=null)",
+              "vat_cents(want=158400,got=null)"
+            ]
+          },
+          {
+            "id": "eval-048",
+            "family": "raster-clean",
+            "wrong": [
+              "invoice_number(want=F26-001047,got=null)",
+              "issued_at(want=2026-04-24,got=null)",
+              "net_cents(want=2650000,got=null)",
+              "total_cents(want=2650000,got=null)",
+              "vat_cents(want=0,got=null)"
+            ]
+          },
+          {
+            "id": "eval-049",
+            "family": "raster-twocol",
+            "wrong": [
+              "vat_cents(want=640000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-050",
+            "family": "raster-clean",
+            "wrong": [
+              "invoice_number(want=F26-001049,got=null)",
+              "net_cents(want=2700000,got=null)",
+              "vat_cents(want=675000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-051",
+            "family": "raster-rot-90",
+            "wrong": [
+              "bankgiro(want=714-8205,got=null)",
+              "invoice_number(want=KR-001050,got=null)",
+              "issued_at(want=2026-07-03,got=null)",
+              "net_cents(want=270000,got=null)",
+              "total_cents(want=337500,got=null)",
+              "vat_cents(want=67500,got=null)"
+            ]
+          },
+          {
+            "id": "eval-052",
+            "family": "raster-rot-180",
+            "wrong": [
+              "invoice_number(want=001251,got=null)",
+              "vat_cents(want=492000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-053",
+            "family": "raster-rot-270",
+            "wrong": [
+              "due_at(want=2026-10-05,got=null)",
+              "invoice_number(want=F26-001052,got=null)",
+              "issued_at(want=2026-09-05,got=null)",
+              "net_cents(want=860000,got=null)",
+              "vat_cents(want=51600,got=null)"
+            ]
+          },
+          {
+            "id": "eval-054",
+            "family": "raster-rot-90",
+            "wrong": [
+              "invoice_number(want=F26-001053,got=null)"
+            ]
+          },
+          {
+            "id": "eval-055",
+            "family": "raster-rot-180",
+            "wrong": [
+              "invoice_number(want=001254,got=null)",
+              "issued_at(want=2026-11-07,got=null)",
+              "net_cents(want=2350000,got=null)",
+              "total_cents(want=2937500,got=null)",
+              "vat_cents(want=587500,got=null)"
+            ]
+          },
+          {
+            "id": "eval-056",
+            "family": "raster-rot-270",
+            "wrong": [
+              "invoice_number(want=F26-001055,got=null)",
+              "net_cents(want=3950000,got=null)",
+              "vat_cents(want=987500,got=null)"
+            ]
+          },
+          {
+            "id": "eval-057",
+            "family": "raster-rot-90",
+            "wrong": [
+              "invoice_number(want=F26-001056,got=null)"
+            ]
+          },
+          {
+            "id": "eval-058",
+            "family": "raster-rot-180",
+            "wrong": [
+              "due_at(want=2026-04-09,got=null)",
+              "invoice_number(want=001257,got=null)",
+              "issued_at(want=2026-03-10,got=null)",
+              "vat_cents(want=264000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-059",
+            "family": "raster-rot-270",
+            "wrong": [
+              "due_at(want=2026-05-11,got=null)",
+              "invoice_number(want=F26-001058,got=null)",
+              "issued_at(want=2026-04-11,got=null)",
+              "net_cents(want=2460000,got=null)",
+              "total_cents(want=2607600,got=null)",
+              "vat_cents(want=147600,got=null)"
+            ]
+          },
+          {
+            "id": "eval-060",
+            "family": "raster-rot-90",
+            "wrong": [
+              "invoice_number(want=F26-001059,got=null)"
+            ]
+          },
+          {
+            "id": "eval-061",
+            "family": "raster-rot-180",
+            "wrong": [
+              "invoice_number(want=001260,got=null)",
+              "issued_at(want=2026-06-13,got=null)",
+              "net_cents(want=1110000,got=null)",
+              "total_cents(want=1387500,got=null)",
+              "vat_cents(want=277500,got=null)"
+            ]
+          },
+          {
+            "id": "eval-062",
+            "family": "raster-rot-270",
+            "wrong": [
+              "invoice_number(want=F26-001061,got=null)",
+              "issued_at(want=2026-07-14,got=null)",
+              "net_cents(want=1760000,got=null)",
+              "total_cents(want=2200000,got=null)",
+              "vat_cents(want=440000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-063",
+            "family": "raster-skewed",
+            "wrong": [
+              "invoice_number(want=F26-001062,got=null)",
+              "issued_at(want=2026-08-15,got=null)",
+              "net_cents(want=4810000,got=null)",
+              "total_cents(want=6012500,got=null)",
+              "vat_cents(want=1202500,got=null)"
+            ]
+          },
+          {
+            "id": "eval-064",
+            "family": "raster-skewed",
+            "wrong": [
+              "due_at(want=2026-10-16,got=null)",
+              "invoice_number(want=001263,got=null)",
+              "issued_at(want=2026-09-16,got=null)",
+              "net_cents(want=3540000,got=null)",
+              "total_cents(want=3964800,got=null)",
+              "vat_cents(want=424800,got=null)"
+            ]
+          },
+          {
+            "id": "eval-065",
+            "family": "raster-skewed",
+            "wrong": [
+              "due_at(want=2026-11-16,got=null)",
+              "invoice_number(want=F26-001064,got=null)",
+              "net_cents(want=2840000,got=null)",
+              "vat_cents(want=170400,got=null)"
+            ]
+          },
+          {
+            "id": "eval-066",
+            "family": "raster-skewed",
+            "wrong": [
+              "invoice_number(want=F26-001065,got=null)",
+              "organization_number(want=5562315225,got=null)"
+            ]
+          },
+          {
+            "id": "eval-067",
+            "family": "raster-skewed",
+            "wrong": [
+              "invoice_number(want=001266,got=null)",
+              "issued_at(want=2026-01-19,got=null)",
+              "net_cents(want=4120000,got=null)",
+              "organization_number(want=5563426336,got=null)",
+              "total_cents(want=5150000,got=null)",
+              "vat_cents(want=1030000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-068",
+            "family": "raster-skewed",
+            "wrong": [
+              "due_at(want=2026-03-22,got=null)",
+              "invoice_number(want=KR-001067,got=null)",
+              "issued_at(want=2026-02-20,got=null)",
+              "net_cents(want=1350000,got=null)",
+              "organization_number(want=5564537446,got=null)",
+              "vat_cents(want=337500,got=null)"
+            ]
+          },
+          {
+            "id": "eval-069",
+            "family": "raster-skewed",
+            "wrong": [
+              "invoice_number(want=F26-001068,got=null)",
+              "kind(want=invoice,got=other)",
+              "organization_number(want=5565648556,got=null)"
+            ]
+          },
+          {
+            "id": "eval-070",
+            "family": "raster-skewed",
+            "wrong": [
+              "invoice_number(want=001269,got=null)",
+              "vat_cents(want=357600,got=null)"
+            ]
+          },
+          {
+            "id": "eval-071",
+            "family": "raster-skewed",
+            "wrong": [
+              "invoice_number(want=F26-001070,got=null)",
+              "issued_at(want=2026-05-23,got=null)",
+              "net_cents(want=3250000,got=null)",
+              "total_cents(want=3445000,got=null)",
+              "vat_cents(want=195000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-072",
+            "family": "raster-skewed",
+            "wrong": [
+              "invoice_number(want=F26-001071,got=null)",
+              "organization_number(want=5568971880,got=null)"
+            ]
+          },
+          {
+            "id": "eval-073",
+            "family": "raster-skewed",
+            "wrong": [
+              "bankgiro(want=5534-1267,got=null)",
+              "due_at(want=2026-07-31,got=null)",
+              "invoice_number(want=001272,got=null)",
+              "issued_at(want=2026-07-01,got=null)",
+              "net_cents(want=1270000,got=null)",
+              "organization_number(want=5569182990,got=null)",
+              "vat_cents(want=317500,got=null)"
+            ]
+          },
+          {
+            "id": "eval-074",
+            "family": "raster-skewed",
+            "wrong": [
+              "bankgiro(want=5678-4321,got=null)",
+              "invoice_number(want=F26-001073,got=null)",
+              "net_cents(want=1820000,got=null)",
+              "organization_number(want=5590293113,got=null)",
+              "vat_cents(want=455000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-075",
+            "family": "raster-low-contrast",
+            "wrong": [
+              "invoice_number(want=F26-001074,got=null)",
+              "issued_at(want=2026-09-03,got=null)",
+              "net_cents(want=930000,got=null)",
+              "total_cents(want=1162500,got=null)",
+              "vat_cents(want=232500,got=null)"
+            ]
+          },
+          {
+            "id": "eval-076",
+            "family": "raster-shadow",
+            "wrong": [
+              "invoice_number(want=001275,got=null)",
+              "vat_cents(want=181200,got=null)"
+            ]
+          },
+          {
+            "id": "eval-077",
+            "family": "raster-low-contrast",
+            "wrong": [
+              "invoice_number(want=F26-001076,got=null)",
+              "issued_at(want=2026-11-05,got=null)",
+              "net_cents(want=1440000,got=null)",
+              "total_cents(want=1526400,got=null)",
+              "vat_cents(want=86400,got=null)"
+            ]
+          },
+          {
+            "id": "eval-078",
+            "family": "raster-shadow",
+            "wrong": [
+              "invoice_number(want=F26-001077,got=null)",
+              "issued_at(want=2026-01-06,got=null)",
+              "net_cents(want=2620000,got=null)",
+              "total_cents(want=2620000,got=null)",
+              "vat_cents(want=0,got=null)"
+            ]
+          },
+          {
+            "id": "eval-079",
+            "family": "raster-low-contrast",
+            "wrong": [
+              "due_at(want=2026-03-09,got=null)",
+              "invoice_number(want=001278,got=null)",
+              "issued_at(want=2026-02-07,got=null)",
+              "net_cents(want=550000,got=null)",
+              "total_cents(want=687500,got=null)",
+              "vat_cents(want=137500,got=null)"
+            ]
+          },
+          {
+            "id": "eval-080",
+            "family": "raster-shadow",
+            "wrong": [
+              "invoice_number(want=F26-001079,got=null)",
+              "issued_at(want=2026-03-08,got=null)",
+              "net_cents(want=4020000,got=null)",
+              "total_cents(want=5025000,got=null)",
+              "vat_cents(want=1005000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-081",
+            "family": "raster-low-contrast",
+            "wrong": [
+              "invoice_number(want=F26-001080,got=null)"
+            ]
+          },
+          {
+            "id": "eval-082",
+            "family": "raster-shadow",
+            "wrong": [
+              "invoice_number(want=001281,got=null)",
+              "vat_cents(want=324000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-083",
+            "family": "raster-low-contrast",
+            "wrong": [
+              "invoice_number(want=F26-001082,got=null)",
+              "issued_at(want=2026-06-11,got=null)",
+              "net_cents(want=2550000,got=null)",
+              "total_cents(want=2703000,got=null)",
+              "vat_cents(want=153000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-084",
+            "family": "raster-shadow",
+            "wrong": [
+              "invoice_number(want=F26-001083,got=null)"
+            ]
+          },
+          {
+            "id": "eval-085",
+            "family": "raster-lowres",
+            "wrong": [
+              "invoice_number(want=KR-001084,got=null)",
+              "vat_cents(want=1012500,got=null)"
+            ]
+          },
+          {
+            "id": "eval-086",
+            "family": "raster-lowres",
+            "wrong": [
+              "invoice_number(want=F26-001085,got=null)",
+              "net_cents(want=220000,got=null)",
+              "vat_cents(want=55000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-087",
+            "family": "raster-lowres",
+            "wrong": [
+              "invoice_number(want=F26-001086,got=null)",
+              "issued_at(want=2026-10-15,got=null)",
+              "net_cents(want=2110000,got=null)",
+              "total_cents(want=2637500,got=null)",
+              "vat_cents(want=527500,got=null)"
+            ]
+          },
+          {
+            "id": "eval-088",
+            "family": "raster-lowres",
+            "wrong": [
+              "due_at(want=2026-12-16,got=null)",
+              "invoice_number(want=001287,got=null)",
+              "issued_at(want=2026-11-16,got=null)",
+              "vat_cents(want=416400,got=null)"
+            ]
+          },
+          {
+            "id": "eval-089",
+            "family": "raster-lowres",
+            "wrong": [
+              "invoice_number(want=F26-001088,got=null)",
+              "net_cents(want=1810000,got=null)",
+              "vat_cents(want=108600,got=null)"
+            ]
+          },
+          {
+            "id": "eval-090",
+            "family": "raster-lowres",
+            "wrong": [
+              "invoice_number(want=F26-001089,got=null)"
+            ]
+          },
+          {
+            "id": "eval-091",
+            "family": "raster-lowres",
+            "wrong": [
+              "invoice_number(want=001290,got=null)",
+              "issued_at(want=2026-03-19,got=null)",
+              "net_cents(want=2100000,got=null)",
+              "total_cents(want=2625000,got=null)",
+              "vat_cents(want=525000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-092",
+            "family": "raster-lowres",
+            "wrong": [
+              "invoice_number(want=F26-001091,got=null)",
+              "net_cents(want=270000,got=null)",
+              "vat_cents(want=67500,got=null)"
+            ]
+          },
+          {
+            "id": "eval-093",
+            "family": "raster-noisy-jpeg",
+            "wrong": [
+              "invoice_number(want=F26-001092,got=null)",
+              "issued_at(want=2026-05-21,got=null)",
+              "net_cents(want=3180000,got=null)",
+              "total_cents(want=3975000,got=null)",
+              "vat_cents(want=795000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-094",
+            "family": "raster-noisy-jpeg",
+            "wrong": [
+              "due_at(want=2026-07-22,got=null)",
+              "invoice_number(want=001293,got=null)",
+              "issued_at(want=2026-06-22,got=null)",
+              "net_cents(want=2140000,got=null)",
+              "total_cents(want=2396800,got=null)",
+              "vat_cents(want=256800,got=null)"
+            ]
+          },
+          {
+            "id": "eval-095",
+            "family": "raster-noisy-jpeg",
+            "wrong": [
+              "invoice_number(want=F26-001094,got=null)",
+              "issued_at(want=2026-07-23,got=null)",
+              "net_cents(want=4630000,got=null)",
+              "total_cents(want=4907800,got=null)",
+              "vat_cents(want=277800,got=null)"
+            ]
+          },
+          {
+            "id": "eval-096",
+            "family": "raster-noisy-jpeg",
+            "wrong": [
+              "invoice_number(want=F26-001095,got=null)",
+              "issued_at(want=2026-08-24,got=null)",
+              "net_cents(want=910000,got=null)",
+              "total_cents(want=910000,got=null)",
+              "vat_cents(want=0,got=null)"
+            ]
+          },
+          {
+            "id": "eval-097",
+            "family": "raster-noisy-jpeg",
+            "wrong": [
+              "invoice_number(want=001296,got=null)",
+              "vat_cents(want=730000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-098",
+            "family": "raster-noisy-jpeg",
+            "wrong": [
+              "due_at(want=2026-11-01,got=null)",
+              "invoice_number(want=F26-001097,got=null)",
+              "issued_at(want=2026-10-02,got=null)",
+              "net_cents(want=3480000,got=null)",
+              "vat_cents(want=870000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-099",
+            "family": "raster-noisy-jpeg",
+            "wrong": [
+              "bankgiro(want=714-8205,got=null)",
+              "due_at(want=2026-12-03,got=null)",
+              "invoice_number(want=F26-001098,got=null)",
+              "issued_at(want=2026-11-03,got=null)",
+              "net_cents(want=2020000,got=null)",
+              "total_cents(want=2525000,got=null)",
+              "vat_cents(want=505000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-100",
+            "family": "raster-noisy-jpeg",
+            "wrong": [
+              "invoice_number(want=001299,got=null)",
+              "vat_cents(want=69600,got=null)"
+            ]
+          }
+        ]
+      },
+      "safety": {
+        "documents": 12,
+        "falseGreen": 1,
+        "allHeld": false
+      },
+      "falseGreenTotal": 1,
+      "sitesParityMismatches": 0
+    },
+    "B_improved": {
+      "arm": "improved-ocr",
+      "normal": {
+        "documents": 100,
+        "mandatory10": {
+          "precision": 99.9,
+          "recall": 99.5,
+          "completeDocs": 95,
+          "completePct": 95,
+          "falseGreen": 1
+        },
+        "all13": {
+          "precision": 99.92,
+          "recall": 99.46,
+          "completeDocs": 93,
+          "completePct": 93,
+          "falseGreen": 1
+        },
+        "manualReviewPct": 80,
+        "timingMs": {
+          "total": 244732,
+          "avg": 2447,
+          "median": 2396,
+          "p95": 4804
+        },
+        "byFamily": {
+          "pdf-native-multipage": {
+            "docs": 7,
+            "mandComplete": "7/7",
+            "mandRecall": 100,
+            "mandPrecision": 100,
+            "all13Complete": "7/7",
+            "all13Recall": 100,
+            "avgMs": 597
+          },
+          "pdf-native": {
+            "docs": 13,
+            "mandComplete": "13/13",
+            "mandRecall": 100,
+            "mandPrecision": 100,
+            "all13Complete": "13/13",
+            "all13Recall": 100,
+            "avgMs": 599
+          },
+          "pdf-scan": {
+            "docs": 7,
+            "mandComplete": "7/7",
+            "mandRecall": 100,
+            "mandPrecision": 100,
+            "all13Complete": "7/7",
+            "all13Recall": 100,
+            "avgMs": 2718
+          },
+          "pdf-scan-multipage": {
+            "docs": 7,
+            "mandComplete": "6/7",
+            "mandRecall": 98.57,
+            "mandPrecision": 100,
+            "all13Complete": "6/7",
+            "all13Recall": 98.9,
+            "avgMs": 4488
+          },
+          "raster-clean": {
+            "docs": 11,
+            "mandComplete": "11/11",
+            "mandRecall": 100,
+            "mandPrecision": 100,
+            "all13Complete": "11/11",
+            "all13Recall": 100,
+            "avgMs": 2337
+          },
+          "raster-twocol": {
+            "docs": 5,
+            "mandComplete": "3/5",
+            "mandRecall": 96,
+            "mandPrecision": 100,
+            "all13Complete": "3/5",
+            "all13Recall": 96.92,
+            "avgMs": 3206
+          },
+          "raster-rot-90": {
+            "docs": 4,
+            "mandComplete": "4/4",
+            "mandRecall": 100,
+            "mandPrecision": 100,
+            "all13Complete": "4/4",
+            "all13Recall": 100,
+            "avgMs": 2474
+          },
+          "raster-rot-180": {
+            "docs": 4,
+            "mandComplete": "3/4",
+            "mandRecall": 97.5,
+            "mandPrecision": 100,
+            "all13Complete": "3/4",
+            "all13Recall": 98.08,
+            "avgMs": 4319
+          },
+          "raster-rot-270": {
+            "docs": 4,
+            "mandComplete": "4/4",
+            "mandRecall": 100,
+            "mandPrecision": 100,
+            "all13Complete": "4/4",
+            "all13Recall": 100,
+            "avgMs": 3923
+          },
+          "raster-skewed": {
+            "docs": 12,
+            "mandComplete": "12/12",
+            "mandRecall": 100,
+            "mandPrecision": 100,
+            "all13Complete": "12/12",
+            "all13Recall": 100,
+            "avgMs": 2423
+          },
+          "raster-low-contrast": {
+            "docs": 5,
+            "mandComplete": "5/5",
+            "mandRecall": 100,
+            "mandPrecision": 100,
+            "all13Complete": "5/5",
+            "all13Recall": 100,
+            "avgMs": 2310
+          },
+          "raster-shadow": {
+            "docs": 5,
+            "mandComplete": "5/5",
+            "mandRecall": 100,
+            "mandPrecision": 100,
+            "all13Complete": "5/5",
+            "all13Recall": 100,
+            "avgMs": 2465
+          },
+          "raster-lowres": {
+            "docs": 8,
+            "mandComplete": "7/8",
+            "mandRecall": 98.75,
+            "mandPrecision": 98.75,
+            "all13Complete": "5/8",
+            "all13Recall": 97.12,
+            "avgMs": 2376
+          },
+          "raster-noisy-jpeg": {
+            "docs": 8,
+            "mandComplete": "8/8",
+            "mandRecall": 100,
+            "mandPrecision": 100,
+            "all13Complete": "8/8",
+            "all13Recall": 100,
+            "avgMs": 3220
+          }
+        },
+        "incompleteCases": [
+          {
+            "id": "eval-032",
+            "family": "pdf-scan-multipage",
+            "wrong": [
+              "vat_cents(want=420000,got=null)"
+            ]
+          },
+          {
+            "id": "eval-043",
+            "family": "raster-twocol",
+            "wrong": [
+              "invoice_number(want=001242,got=null)"
+            ]
+          },
+          {
+            "id": "eval-046",
+            "family": "raster-twocol",
+            "wrong": [
+              "invoice_number(want=001245,got=null)"
+            ]
+          },
+          {
+            "id": "eval-055",
+            "family": "raster-rot-180",
+            "wrong": [
+              "invoice_number(want=001254,got=null)"
+            ]
+          },
+          {
+            "id": "eval-086",
+            "family": "raster-lowres",
+            "wrong": [
+              "party(want=Mälardalen Stålverkstad AB,got=Mälardalen Stalverkstad AB)"
+            ]
+          },
+          {
+            "id": "eval-087",
+            "family": "raster-lowres",
+            "wrong": [
+              "bankgiro(want=5291-7340,got=null)"
+            ]
+          },
+          {
+            "id": "eval-091",
+            "family": "raster-lowres",
+            "wrong": [
+              "bankgiro(want=5789-6512,got=null)"
+            ]
+          }
+        ]
+      },
+      "safety": {
+        "documents": 12,
+        "falseGreen": 0,
+        "allHeld": true
+      },
+      "falseGreenTotal": 1,
+      "sitesParityMismatches": 0
+    },
+    "C_openai_only": {
+      "status": "BLOCKED",
+      "reason": "OPENAI_API_KEY, OPENAI_ENABLED/OPENAI_INVOICES_ENABLED och OPENAI_INVOICES_PRIVACY_APPROVED saknas i miljön. Inga påhittade resultat eller kostnader genereras.",
+      "aiCostPerDocumentUsd": null
+    },
+    "D_hybrid_ocr_openai": {
+      "status": "BLOCKED",
+      "reason": "Kräver godkänd OpenAI API-nyckel, budget och integritetsgodkännande. Deterministisk fallback- och kostnadsbegränsningslogik verifieras separat via syntetiska kontraktstester.",
+      "aiCostPerDocumentUsd": null
+    }
+  }
+}

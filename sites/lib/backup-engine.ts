@@ -172,7 +172,7 @@ export function validateSnapshot(value:any,owner:string,expectedCompanyBoundary?
 export function publicBackup(row:Row|null){return row?{id:row.id,day:row.day,status:row.state,files:row.total_docs,copied:row.cursor,bytes:row.bytes,created_at:row.created_at,verified_at:row.finished_at,verified_files:row.verification_cursor||0,verified_bytes:row.verified_bytes||0,verification_started_at:row.verification_started_at||'',verification_scope:row.verification_started_at?'manifest_pass':row.state==='complete'?'copy_readback':'pending',api_evidence:publicApiEvidence(row.api_evidence),error:row.last_error||null,attempts:row.attempts}:null;}
 export async function backupStatus(database:Database,owner:string){const latest=await database.prepare('SELECT * FROM backup_runs WHERE owner=? ORDER BY created_at DESC LIMIT 1').bind(owner).first();const complete=await database.prepare("SELECT * FROM backup_runs WHERE owner=? AND state='complete' ORDER BY finished_at DESC LIMIT 1").bind(owner).first();return{latest:publicBackup(latest),last_verified:publicBackup(complete)};}
 async function readSnapshot(bucket:Bucket,row:Row,key:string,owner:string,companyBoundary?:CompanyDataBoundary){const object=await bucket.get(row.snapshot_key);if(!object)throw Error('backup_snapshot_missing');const bytes=await unsealBackup(new Uint8Array(await object.arrayBuffer()),key,owner,row.id,'snapshot');if(await hash(bytes)!==row.snapshot_hash)throw Error('backup_snapshot_hash');return validateSnapshot(JSON.parse(new TextDecoder().decode(bytes)),owner,companyBoundary);}
-export async function backupStep(database:Database,bucket:Bucket,owner:string,key:string,at=new Date(),limit=5,options:{companyBoundary?:CompanyDataBoundary}={}){
+export async function backupStep(database:Database,bucket:Bucket,owner:string,key:string,at=new Date(),limit=5,options:{companyBoundary?:CompanyDataBoundary,maxStepBytes?:number}={}){
  const companyBoundary=options.companyBoundary===undefined?undefined:assertCompanyBoundary(options.companyBoundary);
  if(companyBoundary&&companyBoundary.storageOwner!==owner)throw Error('backup_company_boundary_mismatch');
  baseKey(key);const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',year:'numeric',month:'2-digit',day:'2-digit'}).format(at),createdAt=at.toISOString();
@@ -218,10 +218,13 @@ export async function backupStep(database:Database,bucket:Bucket,owner:string,ke
   if(!row.api_evidence){await checkpoint('api_evidence=?',apiEvidence);row.api_evidence=apiEvidence;}
   const bytesThrough=(cursor:number)=>files.slice(0,cursor).reduce((total,file)=>total+file.size,0);
   if(!Number.isSafeInteger(row.cursor)||row.cursor<0||row.cursor>files.length||row.total_docs!==files.length||row.bytes!==bytesThrough(row.cursor)||!Number.isSafeInteger(row.verification_cursor)||row.verification_cursor<0||row.verification_cursor>files.length||row.verified_bytes!==bytesThrough(row.verification_cursor)||(row.verification_cursor>0&&(!row.verification_started_at||row.cursor!==files.length)))throw Error('backup_checkpoint_invalid');
-  const stepLimit=Number.isInteger(limit)?Math.max(1,Math.min(5,limit)):5;
+  const stepLimit=Number.isInteger(limit)?Math.max(1,Math.min(50,limit)):5;
+  const maxStepBytes=Number.isSafeInteger(options.maxStepBytes)&&options.maxStepBytes!>0?options.maxStepBytes!:20_000_000;
   const copying=row.cursor<files.length;
   if(copying){
+   let stepBytes=0,stepCount=0;
    for(const file of files.slice(row.cursor,row.cursor+stepLimit)){
+    if(stepCount>0&&stepBytes+file.size>maxStepBytes)break;
     await renew();
     const source=await bucket.get(`${owner}/${file.id}`);if(!source)throw Error('backup_original_missing');
     const bytes=new Uint8Array(await source.arrayBuffer());if(bytes.length!==file.size||await hash(bytes)!==file.sha256)throw Error('backup_original_hash_mismatch');
@@ -230,7 +233,7 @@ export async function backupStep(database:Database,bucket:Bucket,owner:string,ke
     // existing copy left by an interrupted attempt before advancing the cursor.
     const name=`document:${file.id}`,path=prefix+'/'+file.id+'.bin';await bucket.put(path,await sealBackup(bytes,key,owner,row.id,name),{httpMetadata:{contentType:'application/octet-stream'},onlyIf:new Headers({'If-None-Match':'*'})});
     await verifyCopy(file);
-    row.cursor++;row.bytes+=bytes.length;
+    row.cursor++;row.bytes+=bytes.length;stepBytes+=bytes.length;stepCount++;
     await checkpoint("cursor=?,bytes=?,state='running',updated_at=?",row.cursor,row.bytes,clock());
    }
   }else{
@@ -239,9 +242,11 @@ export async function backupStep(database:Database,bucket:Bucket,owner:string,ke
    // Failed or abandoned passes restart under the next lease; ordinary bounded
    // steps retain progress. R2 objects and D1 completion are not one transaction.
    if(!row.verification_started_at){row.verification_started_at=clock();await checkpoint("verification_started_at=?,state='verifying',last_error='',updated_at=?",row.verification_started_at,clock());}
+   let stepBytes=0,stepCount=0;
    for(const file of files.slice(row.verification_cursor,row.verification_cursor+stepLimit)){
+    if(stepCount>0&&stepBytes+file.size>maxStepBytes)break;
     await renew();await verifyCopy(file);
-    row.verification_cursor++;row.verified_bytes+=file.size;
+    row.verification_cursor++;row.verified_bytes+=file.size;stepBytes+=file.size;stepCount++;
     await checkpoint("verification_cursor=?,verified_bytes=?,state='verifying',updated_at=?",row.verification_cursor,row.verified_bytes,clock());
    }
   }
