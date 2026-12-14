@@ -5,6 +5,7 @@ import {mkdirSync,writeFileSync,readFileSync,existsSync} from 'node:fs';
 import {resolve,join} from 'node:path';
 import {chromium,firefox,webkit} from 'playwright';
 import {localRuntime} from './local-runtime.mjs';
+import {adminAcceptance} from './admin-acceptance.mjs';
 import {captureSource,sourceSummary,runtimeInfo} from '../../scripts/quality/core.mjs';
 
 const out=resolve(process.argv[2]||'.codex-work/appearance');
@@ -289,7 +290,18 @@ for(const site of [false,true]){
     }
   }finally{await app.close();save()}
 }
-console.log({checks:report.checks.length,screens:report.screens.length,scans:report.axe.length,errors:report.errors.length});
+// Chromium's complete interaction matrix includes these admin workflows. Check
+// the same real APIs, database effects and originals in the other engines too.
+report.admin=[];
+if(process.env.MG_MOTION_ONLY!=='1'&&process.env.MG_VISUAL_ONLY!=='1')for(const name of selected.filter(name=>name!=='chromium')){
+  const driver=engines[name],browser=await driver.launch({executablePath:process.env['MGEORGE_QA_'+name.toUpperCase()]||driver.executablePath()});
+  try{
+    const result=await adminAcceptance(browser,join(out,'admin-'+name));
+    report.admin.push({engine:name,checks:result.results.length,errors:result.errors});
+  }catch(error){report.errors.push({engine:name,step:'admin workflow',message:String(error.message).slice(0,600)});}
+  finally{await browser.close();save();}
+}
+console.log({checks:report.checks.length,screens:report.screens.length,scans:report.axe.length,admin:report.admin,errors:report.errors.length});
 report.finishedAt=new Date().toISOString();report.sourceAfter=sourceSummary(captureSource());
 report.sourceChangedDuringRun=report.source.commit!==report.sourceAfter.commit||report.source.contentSha256!==report.sourceAfter.contentSha256;save();
 if(report.errors.length||report.sourceChangedDuringRun)process.exitCode=1;
