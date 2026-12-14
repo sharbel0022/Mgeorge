@@ -125,7 +125,8 @@ export default function BankConnection({ demo = false, onDataChanged }: { demo?:
   useBankRefresh(!demo && connected && selected.length > 0, busy || loading || accountUids.length !== selected.length || accountUids.some(id => !selected.includes(id)) || dateFrom !== connection?.dateFrom, () => { void loadStatus(); onDataChanged?.(); });
   async function loadBanks() {
     if (!alive.current || demoMode.current) return;
-    const available = await bankRequest<{ banks: { name: string; country: string }[] }>("/api/bank/banks" + (status?.company ? '?companyId=' + encodeURIComponent(status.company.id) : ''));
+    // The company client sends ID and version together. Legacy workspaces have neither selector.
+    const available = await bankRequest<{ banks: { name: string; country: string }[] }>("/api/bank/banks");
     if (!alive.current || demoMode.current) return;
     if (!available.banks.length) throw new BankApiError('Ingen företagsbank är tillgänglig för den önskade läsanslutningen. Kontakta administratören.');
     if (connection) {

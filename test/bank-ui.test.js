@@ -109,10 +109,17 @@ test('pending revocation is visible and bank retrieval is disabled',()=>{
   assert.match(html,/Frånkoppling väntar/);assert.match(html,/data-sync="test-connection" disabled/);assert.doesNotMatch(html,/>Ansluten</);
 });
 
-test('new connect requests carry the server-resolved company and explicit read scope',async()=>{
+test('new and renewal requests use the server company context without forbidden body selectors',async()=>{
   const view=ui();bankFixture(view,[],{company:{id:'workspace:synthetic'}});
   view.run("globalThis.requestBody=null;api=async(path,method,body)=>{requestBody=body;return {url:'https://auth.enablebanking.com/ais/start?sessionid=synthetic'};}");
-  await view.run('connectBank()');const body=plain(view.run('requestBody'));assert.equal(body.companyId,'workspace:synthetic');assert.deepEqual(body.requiredScopes,['accounts:read','transactions:read']);
+  const requiredScopes=['accounts:read','transactions:read'];
+  await view.run('connectBank()');
+  assert.deepEqual(plain(view.run('requestBody')),{requiredScopes});
+  await view.run('connectBank("renew-test")');
+  assert.deepEqual(plain(view.run('requestBody')),{requiredScopes,renew_connection_id:'renew-test'});
+  view.run("requestBody=null;companyClient={snapshot:{context:{companyId:'other'}}}");
+  await assert.rejects(view.run('connectBank()'),/Företaget har ändrats/);
+  assert.equal(view.run('requestBody'),null);
 });
 
 test('bank date controls stay on the UTC day after Swedish midnight without changing invoice dates',()=>{
