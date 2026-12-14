@@ -1,0 +1,26 @@
+{
+  "baseline": "1dbac48b74e7b53cb8f5096e4a8817d5fd3dabc0",
+  "scope": "git-tracked files; documentation then tests then migrations then tooling/examples then vendored OCR/PDF then product/config",
+  "before": {
+    "tooling": 121,
+    "product": 364,
+    "documentation": 1752,
+    "tests": 528,
+    "migrations": 50,
+    "vendor": 10
+  },
+  "candidate": {
+    "tooling": 122,
+    "product": 368,
+    "documentation": 1755,
+    "tests": 530,
+    "migrations": 56,
+    "vendor": 10
+  },
+  "newProductFiles": [
+    "public/reprocess-panel.js",
+    "sites/app/api/admin/reprocess/route.ts",
+    "sites/components/admin-processing.tsx",
+    "sites/lib/document-reprocess-core.js"
+  ]
+}
