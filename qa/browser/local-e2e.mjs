@@ -579,6 +579,17 @@ async function run(runtime,service,role){
         });
       }
       if(docs){
+        if(manager){
+          const connect=button('Koppla Gmail');
+          await asserted(connect,'Förklara den saknade konfigurationen utan att skapa ett Google-flöde',async()=>{
+            const before=network.length;
+            await connect.click();
+            await page.locator('details[open] summary').filter({hasText:'Kontrollera Gmail-inställningarna'}).waitFor();
+            assert.match(await page.locator('details[open]').filter({hasText:'Kontrollera Gmail-inställningarna'}).innerText(),/krypteringsnyckeln/);
+            assert.equal(network.slice(before).some(r=>r.path==='/api/gmail/connect'),false);
+            await page.getByText('Kontrollera Gmail-inställningarna',{exact:true}).click();
+          });
+        }
         const other=page.getByLabel(/Visa även övriga underlag/);
         await asserted(other,'Växla visning och återställ',async()=>{
           await other.check();assert.equal(await other.isChecked(),true);await other.uncheck();

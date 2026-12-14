@@ -281,3 +281,30 @@ test('Bankgiro aggregate review does not expose a match approval and explains mi
   assert.match(view.run('dialogHtml'),/Bankens transaktionsreferens/);
   assert.match(view.run('dialogHtml'),/Företagets Bankgiro/);
 });
+
+test('local connection dialogs link to the published pages without forwarding state or secrets',async()=>{
+  for(const service of ['bank','gmail']){
+    const view=ui();
+    view.set('data',{local:true,configured:false,storageReady:true,connections:[],activation:{message:'Saknar inställningar'},token:'private-synthetic'});
+    view.run(`state.${service}=data;globalThis.dialogHtml='';modal=(_,html)=>{dialogHtml=html;};api=()=>{throw Error('unexpected network')};`);
+    await view.run(service==='bank'?'connectBank()':'gmailAction()');
+    const html=view.run('dialogHtml');
+    assert.match(html,/lokala versionen/);
+    assert.ok(html.includes('https://mg-fakturakoll-sharbel.sharbelrasho.chatgpt.site/'+service+'"'));
+    assert.doesNotMatch(html,/private-synthetic|client_secret|state=/);
+    view.run('data.local=false');
+    assert.doesNotMatch(view.run(`setupNotice('${service}')`),/chatgpt\.site/);
+  }
+});
+test('Gmail storage and retry errors do not launch a new OAuth flow',async()=>{
+  const view=ui();
+  view.run("state.gmail={configured:true,storageReady:false,status:'connected',connection:{}}");
+  assert.match(view.run('gmailNotice()'),/krypteringsnyckeln/);
+  assert.equal(view.run('gmailConnected()'),false);
+  view.run("state.gmail.storageReady=true;state.gmail.status='retry_wait'");
+  assert.equal(view.run('gmailCanFetch()'),true);
+  assert.match(view.run('gmailNotice()'),/Vänta/);
+  view.run("state.gmail.status='missing_scope'");
+  assert.equal(view.run('gmailCanFetch()'),false);
+  assert.match(view.run('gmailNotice()'),/Läsbehörighet/);
+});

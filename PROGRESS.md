@@ -1,3 +1,12 @@
+## 2026-12-14 · Anslutningar till Swedbank och Gmail
+
+Arbetsgrenen `codex/mgeorge-final-complete-verification` utgår här från `e79ee04`. Lokal Node, Sites-demo och det publicerade projektet har olika konfiguration och data. Lokal Node visar vilken inställning som behöver åtgärdas och länkar från den lokala förhandsvisningen till projektets ordinarie inloggning. Inga inloggningsuppgifter följer med länkarna.
+
+- Node och Sites kontrollerar inställningar och läsbarhet för sparade medgivanden. Sites kan på begäran kontrollera applikation, returadress och stöd för företagskonton mot Enable Banking. Bankens företagsunderlag, konto och medgivande valideras separat. Gmail skiljer problem med serverinställningar och lagring från förnyelse, väntetid och paus.
+- Isolerad Node 24 i Ubuntu klarade syntaxkontroll av 350 filer och 3 368 tester. Sites klarade typkontroll, bygge och 5 965 tester vid full omkörning med lägre parallellitet efter ett intermittent certifikatfel i ett test med två Worker-instanser. Lokalt Chromium med reducerad rörelse gav 1 799 kontroller utan fel i 246 layouter. Av 1 722 kontrollrader var 1 701 verifierade, åtta blockerade och tretton ej körda. Extern inloggning, medgivande och utskick ingår inte i det isolerade provet.
+- Befintlig drift har separat bevis för Gmail-hämtning, dubblettskydd och OCR. Den första tidsstyrda importen sparade bilagorna men saknade slutkvitto för efterbehandlingen. Följ upp nästa ordinarie körning och kontrollera både `gmail_runs` och schemats resultat. Behåll befintliga klienter och krypteringsnycklar.
+- Fortsätt med [verifierat underlag för företagskonton](docs/integration/saas/bank-consent.md#trusted-companyaccount-evidence), registrerad returadress och ägarens BankID innan manuell och schemalagd bankläsning med dubblettkontroll kan verifieras i drift. Arbetsgrenens kod är inte publicerad i Sites. Full Sites-audit är fortsatt underkänd.
+
 ## 2026-12-14 · Gemensamt gränssnitt i Node och Sites
 
 [Rapport om design, prestanda, kontrollmatris och 33 områden](docs/premium-2026-12-14/README.md) för gränssnittet på `c80b85a` och sista ändringen i företagstestet på `fb44626`. [PR 72](https://github.com/sharbel0022/Mgeorge/pull/72) fortsätter på `codex/mgeorge-final-complete-verification` mot main.

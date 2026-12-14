@@ -1,3 +1,7 @@
+## 2026-12-14 · Anslutningar och efterbehandling
+
+Bedömningen **264,5/330** är oförändrad. De berörda områdena för bank, Gmail, dokument, automation, säkerhet och gränssnitt behåller tidigare poäng. [Kontroller och återstående arbete](PROGRESS.md#2026-12-14--anslutningar-till-swedbank-och-gmail) omfattar lokala regressioner i båda applikationerna och separat kontroll av befintlig drift. En schemakörning med sparade bilagor räcker inte för att bekräfta hela efterbehandlingen. En godkänd bankläsning efter förnyelse, full Sites-audit och verifiering av den nya koden i drift återstår. Produktionskravet är fortsatt **FAILED**.
+
 ## 2026-12-14 · Ny bedömning efter omarbetade gränssnitt
 
 **264,5/330 eller 8,02/10**, tidigare 261,5/330. 27 av 33 områden når 8. Inget når 9,5. [Alla 33 bedömningar med belägg](docs/premium-2026-12-14/README.md#ny-bedömning-av-de-33-områdena) och [de sju specifika produktmålen](docs/premium-2026-12-14/README.md#bedömning-av-produktmålen).

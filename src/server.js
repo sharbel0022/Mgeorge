@@ -27,7 +27,7 @@ export {createNodeCompanyBankSyncRuntime,registerCompanyBankSyncRuntime,nodeComp
 import { isConfigured, configStatus, consentApplicationFingerprint, assertApplicationReady, validateAuthorizationUrl, bankingRequest, findSwedbank, startConsentBody, fetchBookedTransactions } from '../packages/bank/index.js';
 import {ConsentError,consentDiagnostic,configureBankCompanyContext,bankCompanyContext,requestedBankConsent,consentMetadata,assertConsentContext,validatedLiveAccountDetails,companyAccountGrant,assertCorporateAccountAccess,publicConsent,validateCallbackParameters,validateEnableConsent} from '../packages/bank/index.js';
 import {bankSyncCoverage,planBankSync,completeBankSync} from '../packages/bank/index.js';
-import { gmailAccount, withGmailAccount, isGmailConfigured, gmailAuthorizationUrl, exchangeGmailCode, gmailProfile, fetchGmailInvoiceDocuments, revokeGmailTokens } from '../packages/gmail/index.js';
+import { gmailAccount, withGmailAccount, gmailConfigurationIssue, isGmailConfigured, gmailAuthorizationUrl, exchangeGmailCode, gmailProfile, fetchGmailInvoiceDocuments, revokeGmailTokens } from '../packages/gmail/index.js';
 import {analyzeDocument,approveDocument} from '../packages/invoices/index.js';
 import {runDocumentProcess,stopDocumentProcesses} from '../packages/ocr/index.js';
 import {invoiceAiConfigurationStatus,invoiceAiPolicy} from '../packages/ai/index.js';
@@ -251,10 +251,15 @@ const gmailReconnectStatuses=new Set(['renewal_required','access_denied','missin
 function gmailStatus(){
   const connection=db.prepare('SELECT id,email,status,last_synced,last_error FROM gmail_connections ORDER BY created_at DESC LIMIT 1').get();
   const credentials=connection&&db.prepare('SELECT encrypted_tokens FROM gmail_connections WHERE id=?').get(connection.id);
-  const send_enabled=!!credentials&&hasGmailSendScope(decryptObject(credentials.encrypted_tokens));
+  let send_enabled=false,storageReady=true;
+  try{send_enabled=!!credentials&&hasGmailSendScope(decryptObject(credentials.encrypted_tokens));}
+  catch{storageReady=false;}
+  const configurationIssue=gmailConfigurationIssue();
+  const configured=!configurationIssue&&storageReady;
+  const activation={message:!storageReady?'Gmail kan inte läsa sparat medgivande. Kontrollera den befintliga krypteringsnyckeln.':configurationIssue};
   const interval=getSettings(db).gmail_sync_interval_minutes,job=integrationJobs.state('gmail'),lastAttempt=Math.max(connection?.last_synced?utcTimestamp(connection.last_synced):0,job?.last_attempt||0);
   const imports=db.prepare("SELECT COALESCE(SUM(found),0) AS messages,COALESCE(SUM(imported),0) AS documents,COALESCE(SUM(duplicate),0) AS duplicates FROM import_jobs WHERE source='gmail'").get();
-  return {configured:isGmailConfigured(),send_enabled,email:gmailAccount(),status:connection?.status||'not_connected',last_synced:connection?.last_synced||'',next_sync:connection&&!gmailReconnectStatuses.has(connection.status)&&connection.status!=='blocked'&&interval&&(!job||job.failures<3)?new Date(Math.max(Date.now(),lastAttempt+interval*60000,job?.next_attempt||0)).toISOString():null,syncing:integrationJobs.running('gmail'),job:integrationJobs.summary().find(j=>j.name==='gmail')||null,counts:imports,connection};
+  return {configured,storageReady,activation,local:!check.secure,automaticEnabled:!!interval,send_enabled,email:gmailAccount(),status:connection?.status||'not_connected',last_synced:connection?.last_synced||'',next_sync:configured&&connection&&!gmailReconnectStatuses.has(connection.status)&&connection.status!=='blocked'&&interval&&(!job||job.failures<3)?new Date(Math.max(Date.now(),lastAttempt+interval*60000,job?.next_attempt||0)).toISOString():null,syncing:integrationJobs.running('gmail'),job:integrationJobs.summary().find(j=>j.name==='gmail')||null,counts:imports,connection};
 }
 const bankLeases=companyRuntime.service('bankLeases');
 const bankPostprocessWarning='Bankhändelserna är sparade. Efterkontrollen behöver köras igen via betalningskontrollen.';
@@ -966,20 +971,26 @@ async function companyRoute(req,res,url,path){
       else if(status==='pending'&&!liveSession.get(flow.session_hash,observedAt)){status='session_lost';reason='SESSION_ENDED';}
       return {id:flow.flow_id||null,companyId:company.companyId,status,reason,expiresAt:new Date(flow.expires_at).toISOString(),connectionId:flow.connection_id||null};
     });
-    return json(res,200,{configured:activation.configured,activation,environment:activation.environment,company:{id:company.companyId,canManageBank:['owner','admin'].includes(company.role),membershipMode:companyRuntime.current()?'company':'legacy_workspace'},consentFlow:flows[0]??null,consentFlows:flows,connections:connections.map(x=>{
+    // Startup validates the key format. A retained grant must also open with that key.
+    let storageReady=true;
+    const visible=connections.map(x=>{
       let accounts=[],sync_coverage=null,status=x.status==='revocation_pending'?x.status:!Number.isFinite(Date.parse(x.valid_until))||Date.parse(x.valid_until)<=Date.now()?'renewal_required':x.status;
       let consent;
       try{
         consent=publicConsent(x,req.principal);
-        const saved=decryptObject(x.accounts_json),selected=saved.find(a=>a.uid===x.selected_account_uid);
+        let saved,session;
+        try{saved=decryptObject(x.accounts_json);session=decryptObject(x.encrypted_session);}
+        catch(error){storageReady=false;throw error;}
+        const selected=saved.find(a=>a.uid===x.selected_account_uid);
         const allowed=consent.mode==='legacy'?saved:saved.filter(a=>consent.corporateAuthorization.status==='verified'&&consent.corporateAuthorization.accountUids.includes(a.uid));
         accounts=allowed.filter(a=>a.currency==='SEK').map(a=>({uid:a.uid,name:a.name,currency:a.currency,account_hint:maskAccount(a.account_id?.iban||a.account_id?.other?.identification)}));
-        if(selected)sync_coverage=bankSyncCoverage(decryptObject(x.encrypted_session),stableAccountIdentity(selected,x.bank_name),x.last_synced);
+        if(selected)sync_coverage=bankSyncCoverage(session,stableAccountIdentity(selected,x.bank_name),x.last_synced);
         if(!['renewal_required','revocation_pending'].includes(status)&&consent.mode==='company'&&consent.corporateAuthorization.status!=='verified')status='corporate_authorization_required';
         else if(status==='corporate_authorization_required')status='pending_account';
       }catch{status='error';}
       return {id:x.id,bank_name:x.bank_name,valid_until:x.valid_until,last_synced:x.last_synced,selected_account_uid:x.selected_account_uid,last_error:x.last_error,retry_after:x.retry_after,status,accounts,sync_coverage,consent};
-    })});
+    });
+    return json(res,200,{configured:activation.configured,storageReady,local:!check.secure,automaticEnabled:!!getSettings(db).sync_interval_minutes,activation,environment:activation.environment,company:{id:company.companyId,canManageBank:['owner','admin'].includes(company.role),membershipMode:companyRuntime.current()?'company':'legacy_workspace'},consentFlow:flows[0]??null,consentFlows:flows,connections:visible});
   }
   if(path==='/api/bank/connect'&&req.method==='POST'){
     const b=await readBody(req),{context:company,requiredScopes}=requestedBankConsent(req.principal,b),activation=configStatus();
@@ -1139,7 +1150,8 @@ async function companyRoute(req,res,url,path){
   if(path==='/api/gmail/connect'&&req.method==='POST'){
     const options=await readBody(req);
     if(integrationJobs.running('gmail'))throw bad(409,'Vänta tills Gmail-hämtningen har avslutats');
-    if(!isGmailConfigured())throw bad(409,'En administratör behöver först aktivera Google OAuth i serverns inställningar');
+    const setup=gmailStatus();
+    if(!setup.configured)throw bad(409,setup.activation.message);
     const state=token();db.prepare('DELETE FROM gmail_states WHERE expires_at<=? OR (session_hash=? AND consumed=0)').run(Date.now(),sessionHash(req));db.prepare('INSERT INTO gmail_states(state_hash,expires_at,session_hash,company_context_json) VALUES(?,?,?,?)').run(digest(state),Date.now()+15*60000,sessionHash(req),oauthCompanyPin(req));
     db.prepare('UPDATE gmail_states SET request_send=? WHERE state_hash=?').run(options.send===true?1:0,digest(state));
     return json(res,200,{url:gmailAuthorizationUrl(state,check.origin,{send:options.send===true})});

@@ -28,12 +28,19 @@ function configuration(){
   const privateKey=alias('ENABLE_BANKING_PRIVATE_KEY');
   const keyFile=alias('ENABLE_BANKING_PRIVATE_KEY_FILE','ENABLEBANKING_PRIVATE_KEY_FILE');
   const environment=alias('ENABLE_BANKING_ENVIRONMENT','ENABLEBANKING_ENVIRONMENT').toUpperCase();
-  if(!applicationId||(!privateKey&&!keyFile))throw bankError('not_configured','Banktjänsten behöver aktiveras av systemadministratören.');
+  if(!applicationId||(!privateKey&&!keyFile)){
+    const missing=[!applicationId&&'applikations-ID',!privateKey&&!keyFile&&'privat signeringsnyckel'].filter(Boolean);
+    throw bankError('not_configured','Enable Banking saknar '+missing.join(' och ')+' i den här servermiljön.');
+  }
   if(!['SANDBOX','PRODUCTION'].includes(environment))throw bankError('environment_required','Systemadministratören behöver välja SANDBOX eller PRODUCTION för banktjänsten.');
   // A leaked key must not be used even to make a readiness request.
   if(environment==='PRODUCTION'&&process.env.ENABLE_BANKING_KEY_ROTATED!=='true')throw bankError('key_rotation_required','En ny produktionsnyckel måste registreras och den tidigare nyckeln återkallas innan banken kan anslutas.');
   if(privateKey&&keyFile)throw bankError('ambiguous_configuration','Ange endast en serverkälla för bankens privata nyckel.');
-  if(environment==='PRODUCTION')validatedOrigin(process.env.APP_ORIGIN,environment);
+  if(environment==='PRODUCTION'){
+    if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(applicationId))throw bankError('invalid_application_id','Enable Bankings applikations-ID har ogiltigt format.');
+    const origin=validatedOrigin(process.env.APP_ORIGIN,environment);
+    if(process.env.ENABLE_BANKING_REDIRECT_URL && process.env.ENABLE_BANKING_REDIRECT_URL!==origin+'/api/bank/callback')throw bankError('invalid_origin','Bankens returadress stämmer inte med serverns adress.');
+  }
   let key;
   try{
     key=createPrivateKey(privateKey?privateKey.replace(/\\n/g,'\n'):readPrivateKeyFile(keyFile,projectRoot));
@@ -43,7 +50,7 @@ function configuration(){
 }
 export function configStatus(){
   try{const {environment}=configuration();return {configured:true,environment,code:'configured',message:''};}
-  catch(e){return {configured:false,environment:undefined,code:e.code||'not_configured',message:e.code?e.message:'Banktjänsten behöver aktiveras av systemadministratören.'};}
+  catch(e){return {configured:false,environment:undefined,code:e.code||'not_configured',message:e.code?e.message:'Bankens serverinställningar kunde inte verifieras.'};}
 }
 export function isConfigured(){return configStatus().configured;}
 /** Bind a pending consent to the actual application and signing-key generation. */
@@ -162,7 +169,7 @@ export async function bankingRequest(path,{method='GET',body,deadline=Date.now()
       if(data?.error==='ASPSP_PSU_ACTION_REQUIRED')throw bankError('action_required','Banken kräver en åtgärd från kontoinnehavaren innan hämtningen kan fortsätta.',409,extra);
       if(['PSU_HEADER_NOT_PROVIDED','PSU_HEADER_INVALID','PSUHEADERNOT_PROVIDED'].includes(data?.error))throw bankError('background_access_denied','Bankens behörighet för hämtning i bakgrunden behöver verifieras innan nya försök görs.',409,extra);
       if(data?.error==='REDIRECT_URI_NOT_ALLOWED')throw bankError('redirect_not_registered','Bankens returadress måste registreras av systemadministratören.',409,extra);
-      if(providerStatus===401||providerStatus===403)throw bankError('application_access_denied','Banktjänsten behöver aktiveras av systemadministratören. Kontrollera nyckel, produktionsgodkännande och AIS-behörighet.',409,extra);
+      if(providerStatus===401||providerStatus===403)throw bankError('application_access_denied','Enable Banking nekade servern åtkomst. Be systemadministratören kontrollera applikations-ID, signeringsnyckel och AIS-behörighet.',409,extra);
       if(['EXPIRED_AUTHORIZATION_CODE','WRONG_AUTHORIZATION_CODE','ALREADY_AUTHORIZED'].includes(data?.error))throw bankError('authorization_failed','Bankgodkännandet kunde inte slutföras. Starta en ny anslutning.',409,extra);
       if(data?.error==='WRONG_DATE_INTERVAL')throw bankError('invalid_date_range','Banken avvisade datumordningen. Kontrollera från- och tilldatum.',400,extra);
       if(data?.error==='WRONG_TRANSACTIONS_PERIOD')throw bankError('transaction_period_unavailable','Banken kunde inte lämna hela det begärda datumintervallet. Välj en kortare period eller komplettera med bankfil. Inga händelser från hämtningen har importerats.',409,extra);
@@ -178,7 +185,7 @@ export async function assertApplicationReady(origin){
   const app=await bankingRequest('/application');
   if(app.kid!==applicationId)throw bankError('application_mismatch','Banktjänstens applikationsidentitet kunde inte bekräftas.',502);
   if(app.environment!==environment)throw bankError('environment_mismatch','Bankapplikationens registrerade miljö stämmer inte med serverns inställning.');
-  if(app.active!==true)throw bankError('application_inactive','Banktjänsten behöver aktiveras av systemadministratören. Applikationen väntar på Enable Bankings godkännande.');
+  if(app.active!==true)throw bankError('application_inactive','Enable Banking har inte aktiverat applikationen.');
   if(!app.services?.includes('AIS')||!app.countries?.includes('SE'))throw bankError('ais_not_enabled','Bankapplikationen saknar läsåtkomst för svenska konton. Kontakta systemadministratören.');
   if(!app.redirect_urls?.includes(callback))throw bankError('redirect_not_registered','Bankens exakta returadress måste registreras hos Enable Banking av systemadministratören.');
   return {environment,active:true,checked_at:new Date().toISOString()};

@@ -65,11 +65,25 @@ export function gmailFailure(error?:unknown){
   const codes=['account_mismatch','renewal_required','rate_limited','missing_scope','access_denied','invalid_client','provider_error','connection_error','invalid_response','invalid_tokens','unexpected_redirect','oauth_return_invalid','oauth_return_used','missing_refresh_token','gmail_lease_lost'];
   const code=codes.includes(cause?.code||'')?cause.code:'unexpected';
   if(cause?.gmailStage)console.warn('gmail_oauth_failure',JSON.stringify({stage:cause.gmailStage,code}));
+  if(cause?.message==='BANK_SECRET_UNREADABLE'||cause?.message==='BANK_STORAGE_UNAVAILABLE')return failureResponse({error:'Sparade Gmail-uppgifter kan inte läsas. Kontrollera den befintliga krypteringsnyckeln i Sites.'},503);
   if(cause?.message==='AUTH_REQUIRED')return failureResponse({error:'Logga in med ChatGPT för att öppna Gmail-anslutningen.',signIn:'/signin-with-chatgpt?return_to=%2Fgmail'},401);
   if(cause?.message==='ORIGIN_DENIED')return failureResponse({error:'Åtgärden måste startas från MG Fakturakoll.'},403);
   if(cause?.message==='COMPANY_MAILBOX_UNVERIFIED')return failureResponse({error:'Företagets Gmail-konto behöver registreras med en verifierad ägarrelation innan det kan anslutas eller hämtas.',code:'COMPANY_MAILBOX_UNVERIFIED'},409);
   if(cause?.safe||codes.includes(cause?.code||''))return failureResponse({error:cause.message,...(cause.retryAfter?{retry_after:cause.retryBlocked?'9999-12-31T23:59:59.999Z':new Date(Date.now()+cause.retryAfter*1000).toISOString()}:{} )},cause.code==='rate_limited'?429:409);
   return failureResponse({error:'Gmail-åtgärden kunde inte slutföras. Kontrollera anslutningen och försök igen.'},409);
+}
+function gmailSetup(account:string,readable=true){
+  const settings=env as unknown as Record<string,unknown>;
+  const id=settings.GOOGLE_CLIENT_ID,secret=settings.GOOGLE_CLIENT_SECRET;
+  const issue=(code:string,message:string)=>({code,message});
+  if(!storageReady())return settings.BANK_DATA_ENCRYPTION_KEY
+    ?issue('storage_invalid','Krypteringsnyckeln har ogiltigt format. Kontrollera den befintliga nyckeln i Sites.')
+    :issue('storage_missing','Den gemensamma krypteringsnyckeln saknas. Återställ den befintliga nyckeln i Sites.');
+  if(!readable)return issue('storage_unreadable','Sparat Gmail-medgivande kan inte läsas. Kontrollera den ursprungliga krypteringsnyckeln.');
+  if(!account)return issue('mailbox_required','Företaget saknar en verifierad Gmail-adress.');
+  if(!id||!secret)return issue('oauth_missing','Google OAuth saknar '+(!id&&!secret?'klient-ID och klienthemlighet':!id?'klient-ID':'klienthemlighet')+' i Sites.');
+  if(typeof id!=='string'||typeof secret!=='string'||/\s/.test(id)||/\s/.test(secret)||!isGmailConfigured())return issue('oauth_invalid','Google-klientens serverinställningar är ogiltiga.');
+  return null;
 }
 export async function gmailStatus(summary=false,documentId=''){
   const user=await identity();
@@ -77,16 +91,35 @@ export async function gmailStatus(summary=false,documentId=''){
   const processing=await processingStatus(user.userId);
   const connection=await db().prepare('SELECT email,tokens,last_synced,status,last_attempt,retry_after,sync_failures FROM gmail_connections WHERE owner=?').bind(user.userId).first<any>();
   if(connection)connection.blocked=connection.status==='blocked'||connection.sync_failures>=3;
-  const send_enabled=connection&&account&&connection.email.toLowerCase()===account?hasGmailSendScope(await decrypt<any>(user.userId,'gmail-tokens',connection.tokens)):false;if(connection)delete connection.tokens;
+  const mailboxMismatch=!!connection&&(!account||connection.email.toLowerCase()!==account);
+  let send_enabled=false,readable=storageReady();
+  if(connection){
+    const sealed=connection.tokens;
+    delete connection.tokens;
+    if(readable&&!mailboxMismatch){
+      try{send_enabled=hasGmailSendScope(await decrypt<any>(user.userId,'gmail-tokens',sealed));}
+      catch(error){
+        if(!(error instanceof Error)||error.message!=='BANK_SECRET_UNREADABLE')throw error;
+        readable=false;
+      }
+    }
+  }
+  const activation=gmailSetup(account,readable);
+  if(mailboxMismatch){
+    // Report the mismatch without disclosing the address of a previously linked mailbox.
+    connection.status='account_mismatch';
+    delete connection.email;
+  }
   const completed=await db().prepare("SELECT created_at,status FROM gmail_runs WHERE owner=? AND status IN ('completed','completed_pending') ORDER BY created_at DESC,rowid DESC LIMIT 1").bind(user.userId).first<{created_at:string;status:string}>();
   if(connection)connection.postprocess_warning=completed?.status==='completed_pending'?POSTPROCESS_WARNING:null;
   const last_successful_fetch=completed?.created_at||connection?.last_synced||'';
-  const configured=!!account&&isGmailConfigured()&&storageReady(),at=Date.now(),successAt=Date.parse(last_successful_fetch);
+  const configured=!activation,at=Date.now(),successAt=Date.parse(last_successful_fetch);
   const scheduleMinutes=Number(processing.schedule_minutes);
   const intervalMinutes=Number.isFinite(scheduleMinutes)&&scheduleMinutes>0?Math.min(1440,Math.max(15,scheduleMinutes)):60;
   const staleAfterMinutes=intervalMinutes*2;
   let state='recent',reason='En lyckad Gmail-hämtning har verifierats nyligen.';
-  if(connection?.blocked){state='blocked';reason='Hämtningen är stoppad efter upprepade avbrott eller fel. Kontrollera anslutningen.';}
+  if(activation){state='not_configured';reason=activation.message;}
+  else if(connection?.blocked){state='blocked';reason='Hämtningen är stoppad efter upprepade avbrott eller fel. Kontrollera anslutningen.';}
   else if(!connection||!['connected','retry_wait'].includes(connection.status)){state='disconnected';reason='Gmail behöver anslutas igen.';}
   else if(!processing.enabled){state='paused';reason='Automatisk dokumenthantering är pausad.';}
   else if(!configured||!processing.scheduler_configured){state='not_configured';reason='Schemalagd hämtning är inte konfigurerad.';}
@@ -97,7 +130,7 @@ export async function gmailStatus(summary=false,documentId=''){
   // A configured interval is not evidence that the external schedule is active.
   // Only the scheduling platform can verify that; this endpoint reports observed fetches.
   const sync_health={state,reason,interval_minutes:intervalMinutes,stale_after_minutes:staleAfterMinutes,schedule_verified:false};
-  const next_eligible_sync=connection&&!connection.blocked&&!permanentGmailErrors.has(connection.status)?new Date(Math.max(at,Date.parse(connection.last_attempt||'')+15*60000||0,Date.parse(connection.retry_after||'')||0)).toISOString():null;
+  const next_eligible_sync=configured&&connection&&!connection.blocked&&!permanentGmailErrors.has(connection.status)?new Date(Math.max(at,Date.parse(connection.last_attempt||'')+15*60000||0,Date.parse(connection.retry_after||'')||0)).toISOString():null;
   // Historical freshness is not permission to attempt a new fetch. In
   // particular, stale/not-yet-verified work can be due. This read-only snapshot
   // does not bypass the sync entrypoint's current authorization or SQL lease.
@@ -105,7 +138,7 @@ export async function gmailStatus(summary=false,documentId=''){
   const lockDeadline=Date.parse(activeLock?.expires_at||'');
   const knownLockDeadline=Number.isFinite(lockDeadline)&&new Date(lockDeadline).toISOString()===activeLock?.expires_at;
   const eligibilityReason=!configured?'not_configured':!connection?'disconnected'
-    :connection.email.toLowerCase()!==account?'mailbox_mismatch':!processing.enabled?'paused'
+    :mailboxMismatch?'mailbox_mismatch':!processing.enabled?'paused'
     :permanentGmailErrors.has(connection.status)?'reconnect_required':connection.blocked?'blocked'
     :!['connected','retry_wait','error'].includes(connection.status)?'disconnected':activeLock?(knownLockDeadline?'running':'lock_expiry_unknown')
     :Date.parse(connection.retry_after||'')>at?'retry_after'
@@ -125,7 +158,7 @@ export async function gmailStatus(summary=false,documentId=''){
     ...(pendingOcr>0&&!ocrAvailable?['ocr_worker_unavailable']:[]),
     ...(completed?.status==='completed_pending'||Number(processing.aftercheck_pending)>0?['postprocessing_pending']:[])];
   const background_health={state:backgroundReasons.length?'needs_attention':'ready',reasons:backgroundReasons};
-  const status={configured,email:account,send_enabled:!!send_enabled,connection,processing,last_successful_fetch,sync_health,schedule_observation,attachment_rejections,fetch_ready:state==='recent',sync_eligibility,background_ready:backgroundReasons.length===0,background_health,scheduler_configured:processing.scheduler_configured,next_eligible_sync};
+  const status={configured,storageReady:readable,activation,email:account,send_enabled:!!send_enabled,connection,processing,last_successful_fetch,sync_health,schedule_observation,attachment_rejections,fetch_ready:state==='recent',sync_eligibility,background_ready:backgroundReasons.length===0,background_health,scheduler_configured:processing.scheduler_configured,next_eligible_sync};
   if(summary)return response(status);
   const focusedDocumentId=typeof documentId==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(documentId)?documentId:'';
   // Bound unique documents, not repeated message sources. A dashboard link
@@ -146,11 +179,16 @@ export async function gmailStatus(summary=false,documentId=''){
 }
 export async function gmailConnect(req:Request){
   const user=await identity(req),account=await companyGmailAccount(user.userId);const options=await req.json() as {send?:boolean};
-  if(!isGmailConfigured()||!storageReady())return response({error:'Administratören behöver aktivera Gmail API, registrera Googles webbklient och ange Google Client ID och Client Secret i Sites skyddade driftinställningar. Den befintliga krypteringsnyckeln måste vara tillgänglig.'},409);
+  const activation=gmailSetup(account);
+  if(activation)return response({error:activation.message,code:activation.code},409);
+  // Never replace a grant when the deployed key cannot open the original.
+  const current=await db().prepare('SELECT tokens FROM gmail_connections WHERE owner=?').bind(user.userId).first<{tokens:string}>();
+  if(current)await decrypt(user.userId,'gmail-tokens',current.tokens);
   const state=randomToken(),cookie=randomToken();
+  const url=gmailAuthorizationUrl(state,new URL(req.url).origin,{send:options.send===true,account});
   await db().prepare('DELETE FROM gmail_flows WHERE owner=? AND (expires_at<? OR consumed=0)').bind(user.userId,now()).run();
   await db().prepare('INSERT INTO gmail_flows(state_hash,owner,cookie_hash,expires_at,request_send) VALUES(?,?,?,?,?)').bind(await digest(state),user.userId,await digest(cookie),new Date(Date.now()+900000).toISOString(),options.send===true?1:0).run();
-  return Response.json({url:gmailAuthorizationUrl(state,new URL(req.url).origin,{send:options.send===true,account})},{headers:{'Cache-Control':'no-store','Set-Cookie':`mg_gmail_flow=${cookie}; Path=/api/gmail; HttpOnly; Secure; SameSite=Lax; Max-Age=900`}});
+  return Response.json({url},{headers:{'Cache-Control':'no-store','Set-Cookie':`mg_gmail_flow=${cookie}; Path=/api/gmail; HttpOnly; Secure; SameSite=Lax; Max-Age=900`}});
 }
 export async function gmailCallback(req:Request){
   let stage='validate_return';

@@ -30,7 +30,7 @@ async function fixture(t,{realAftercheck=false,automatic=false}={}){
   const domainUrl=new URL('../lib/domain.ts',import.meta.url).href,securityUrl=new URL('../lib/banking/security.ts',import.meta.url).href;
   f.env.DB=f.d1;
   const server=realAftercheck?moduleUrl('../lib/server.ts',{'./company-storage.js':new URL('../lib/company-storage.js',import.meta.url).href,'cloudflare:workers':cf,'@/app/chatgpt-auth':data(`export async function getChatGPTUser(){return ${reference}.user;}`),'./domain':domainUrl}):data(`import {emptyState} from ${JSON.stringify(domainUrl)};const f=${reference};export async function companyWorkerIdentity(){return null;}export async function companyWorkerConfigured(){return null;}export const db=()=>f.d1;export const response=(body,status=200)=>Response.json(body,{status});export async function companyGmailAccount(){return 'mg.vitvaror@gmail.com';}export async function identity(req){if(!f.user)throw Error('AUTH_REQUIRED');if(req&&req.method!=='GET'&&req.headers.get('origin')!==new URL(req.url).origin)throw Error('ORIGIN_DENIED');return f.user;}export async function readWorkspace(owner){const r=await f.d1.prepare('SELECT revision,payload FROM workspaces WHERE owner=?').bind(owner).first();return r?{revision:r.revision,state:JSON.parse(r.payload)}:{revision:0,state:emptyState()};}`);
-  const store=data(`import {seal,unseal} from ${JSON.stringify(securityUrl)};const f=${reference};export const storageReady=()=>true;export const encrypt=(owner,purpose,value)=>seal(f.key,owner,purpose,value);export const decrypt=(owner,purpose,value)=>unseal(f.key,owner,purpose,value);`);
+  const store=data(`import {seal,unseal} from ${JSON.stringify(securityUrl)};const f=${reference};export const storageReady=()=>!f.storageUnavailable;export const encrypt=(owner,purpose,value)=>seal(f.key,owner,purpose,value);export const decrypt=(owner,purpose,value)=>unseal(f.key,owner,purpose,value);`);
   const adapter=moduleUrl('../lib/gmail-adapter.js',{'cloudflare:workers':cf}),fields=moduleUrl('../lib/invoice-fields.js',{'./domain':domainUrl});
   f.adapter=await import(adapter);
   const pdf=data(`export async function serverPdfText(){const f=${reference};if(f.pdfError)throw Error(f.pdfError);return f.pdfResult||{text:'',method:'pdf',confidence:100};}`);
@@ -165,6 +165,11 @@ for(const [name,change,reason] of [
   await f.processing.processingSettings(f.user);change(f);const calls=f.providerCalls;
   const status=await(await f.api.gmailStatus(true)).json();
   assert.deepEqual(status.sync_eligibility,{eligible:false,reason,next_eligible_at:null});assert.equal(f.providerCalls,calls);
+  if(reason==='mailbox_mismatch'){
+    assert.equal(status.connection.status,'account_mismatch');
+    assert.equal(status.send_enabled,false);
+    assert.doesNotMatch(JSON.stringify(status),/foreign@example/);
+  }
 });
 
 test('Gmail eligibility preserves provider cooldown and active-run deadlines without exposing the lease',async t=>{
@@ -1078,4 +1083,44 @@ test('Gmail failed invocation persistence returns an unconfirmed receipt and pre
   assert.equal(f.providerCalls,calls);assert.deepEqual({...f.sql.prepare('SELECT * FROM gmail_connections').get()},before);
   assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM audit_events').get().n,0);
   assert.doesNotMatch(JSON.stringify(body),/synthetic invocation storage outage/);
+});
+
+test('Gmail status keeps saved authorization private and blocks a replacement when storage is missing or unreadable',async t=>{
+  const f=await fixture(t,{automatic:true}),flow=await connect(f);
+  await f.api.gmailCallback(flow.callback());
+  const row=()=>f.sql.prepare('SELECT tokens FROM gmail_connections').get().tokens,original=row();
+  const calls=f.providerCalls;
+  for(const issue of ['storage_missing','storage_invalid','storage_unreadable']){
+    f.storageUnavailable=issue!=='storage_unreadable';
+    if(issue==='storage_invalid')f.env.BANK_DATA_ENCRYPTION_KEY='invalid-key-value';
+    if(!f.storageUnavailable)f.key=randomToken();
+    const status=await(await f.api.gmailStatus(true)).json();
+    assert.equal(status.activation.code,issue);
+    assert.equal(status.configured,false);
+    assert.equal(status.storageReady,false);
+    assert.equal(status.sync_eligibility.eligible,false);
+    assert.equal(status.next_eligible_sync,null);
+    assert.equal(status.send_enabled,false);
+    assert.ok(!JSON.stringify(status).includes(original));
+    assert.doesNotMatch(JSON.stringify(status),/invalid-key-value|synthetic-secret/);
+    const response=await f.api.gmailConnect(post('connect')).catch(f.api.gmailFailure);
+    assert.ok([409,503].includes(response.status));
+    assert.equal(row(),original);
+  }
+  assert.equal(f.providerCalls,calls);
+});
+
+test('missing OAuth and malformed client settings have actionable, secret-free diagnostics',async t=>{
+  const f=await fixture(t);
+  for(const [client,code] of [['','oauth_missing'],['synthetic private','oauth_invalid']]){
+    f.env.GOOGLE_CLIENT_ID=client;
+    const status=await(await f.api.gmailStatus(true)).json();
+    assert.equal(status.activation.code,code);
+    assert.equal(status.storageReady,true);
+    assert.equal(status.configured,false);
+    const result=await f.api.gmailConnect(post('connect'));
+    assert.equal(result.status,409);
+    assert.doesNotMatch(await result.text(),/synthetic/);
+  }
+  assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM gmail_flows').get().n,0);
 });

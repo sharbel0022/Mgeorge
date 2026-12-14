@@ -862,7 +862,7 @@ test('Legacy D1 keys cannot authorize any provider call when runtime configurati
   const f = await fixture(t); await f.seedApp(); await f.seedConnection();
   delete f.env.ENABLE_BANKING_PRIVATE_KEY;
   assert.equal(await f.store.application(f.owner), null);
-  await assert.rejects(f.service.connect(post('connect', { bankName: 'Swedbank', country: 'SE', dateFrom: bankUtcDate() })), /systemadministratören/);
+  await assert.rejects(f.service.connect(post('connect', { bankName: 'Swedbank', country: 'SE', dateFrom: bankUtcDate() })), /privat signeringsnyckel/);
   await assert.rejects(f.service.sync(post('sync')), /giltig bankanslutning/);
   const status = await (await f.service.status(new Request(origin + '/api/bank/status'))).json();
   assert.equal(status.configured, false); assert.equal(status.connection.status, 'reauth_required');
@@ -878,7 +878,9 @@ test('Runtime app readiness checks provider environment, AIS, Swedish access, ex
   const f = await fixture(t);
   for (const patch of [{ environment: 'SANDBOX' }, { active: false }, { services: ['PIS'] }, { countries: ['FI'] }, { redirect_urls: [redirect + '/'] }, { kid: accountUid }]) {
     const base = structuredClone(f.info); Object.assign(f.info, patch);
-    await assert.rejects(f.service.banks(new Request(origin + '/api/bank/banks')), /systemadministratören/);
+    const reason = patch.redirect_urls ? /exakta returadress/ : patch.services || patch.countries ? /läsåtkomst till svenska konton/ :
+      patch.active === false ? /inte aktiverat/ : /Applikations-ID eller miljö/;
+    await assert.rejects(f.service.banks(new Request(origin + '/api/bank/banks')), reason);
     Object.assign(f.info, base);
   }
   assert.equal(f.calls.filter(call => call.name === 'startAuth').length, 0);
@@ -2746,4 +2748,26 @@ for (const phase of ['session', 'transactions']) for (const [column, value] of [
     'an expired or revoking grant must stop ordinary reads as well as revalidation');
   assert.ok(failure); assert.equal(count(f, 'bank_sync_runs'), 0);
   assert.equal(f.workspace()?.state.transactions.length || 0, 0);
+});
+
+test('bank status separates bad storage from missing authority without leaking retained accounts',async t=>{
+  const f=await fixture(t);
+  await f.seedApp();await f.seedConnection();
+  const current=async()=>await (await f.service.status(new Request(origin+'/api/bank/status'))).json();
+  delete f.env.BANK_COMPANY_AUTHORIZATIONS;
+  assert.equal((await current()).activation.companyEvidenceMissing,true);
+  const original=f.connection().encrypted_session;
+  for(const [key,issue] of [['','missing'],['invalid-storage','invalid'],['B'.repeat(43),'unreadable']]){
+    f.env.BANK_DATA_ENCRYPTION_KEY=key;
+    const status=await current();
+    assert.equal(status.configured,true);
+    assert.equal(status.storageReady,false);
+    assert.equal(status.activation.storageIssue,issue);
+    assert.deepEqual(status.connection.accounts,[]);
+    assert.notEqual(status.connection.status,'connected');
+    assert.doesNotMatch(JSON.stringify(status),/invalid-storage/);
+    assert.ok(!JSON.stringify(status).includes(original));
+  }
+  assert.equal(f.connection().encrypted_session,original);
+  assert.equal(f.calls.length,0);
 });

@@ -36,7 +36,16 @@ export function withGmailAccount(account,operation){
  return companyMailboxScope.run(Object.freeze({account:account.toLowerCase()}),operation);
 }
 export function gmailAccount(){return companyMailboxScope.getStore()?.account??(process.env.GMAIL_ACCOUNT||'mg.vitvaror@gmail.com').trim().toLowerCase();}
-export function isGmailConfigured(){return !!(gmailAccount()&&process.env.GOOGLE_CLIENT_ID?.trim()&&process.env.GOOGLE_CLIENT_SECRET?.trim());}
+export function gmailConfigurationIssue(){
+  const account=gmailAccount(),id=process.env.GOOGLE_CLIENT_ID,secret=process.env.GOOGLE_CLIENT_SECRET;
+  if(!account)return 'Företaget saknar en verifierad Gmail-adress.';
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(account))return 'Företagets Gmail-adress är ogiltig.';
+  const missing=[!id?.trim()&&'klient-ID',!secret?.trim()&&'klienthemlighet'].filter(Boolean);
+  if(missing.length)return 'Google OAuth saknar '+missing.join(' och ')+' i den här servermiljön.';
+  if(/\s/.test(id)||/\s/.test(secret))return 'Google-klientens inställningar innehåller ogiltiga blanktecken.';
+  return '';
+}
+export function isGmailConfigured(){return !gmailConfigurationIssue();}
 function requireConfig(){if(!isGmailConfigured())throw fail('En administratör behöver aktivera Gmail-kopplingen först.','not_configured');}
 function callback(origin){
   const url=new URL(origin);

@@ -59,3 +59,6 @@
   .topbar .top-actions>.icon-button:not(.notification-button){display:inline-flex}
   .history-event>div{min-width:0;overflow-wrap:anywhere}
 }
+/* Let the protected-service notice and its link wrap inside narrow cards and dialogs. */
+.bank-activation,.bank-activation > div,.import-card-head > div{min-width:0;overflow-wrap:anywhere}
+.bank-activation .text-button{display:inline;white-space:normal;overflow-wrap:anywhere;line-height:1.55}

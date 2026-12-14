@@ -214,5 +214,5 @@ export async function runSitesOcr(config,{fetchImpl=fetch,extract=runDocumentPro
 }
 if(process.argv.includes('--config-stdin')){
   let raw='';for await(const chunk of process.stdin){raw+=chunk;if(raw.length>8192)throw Error('configuration');}
-  try{const result=await runSitesOcr(JSON.parse(raw));console.log(JSON.stringify(result));if(result.status_unknown||result.aftercheck_pending)process.exitCode=1;}catch{console.log(JSON.stringify({status:'retry_later'}));process.exitCode=1;}
+  try{const result=await runSitesOcr(JSON.parse(raw));console.log(JSON.stringify(result));if(result.status_unknown||result.aftercheck_pending)process.exitCode=1;}catch(error){console.log(JSON.stringify({status:'retry_later',...sitesOcrFailure(error)}));process.exitCode=1;}
 }

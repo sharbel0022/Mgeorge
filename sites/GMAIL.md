@@ -4,10 +4,10 @@
 
 1. Aktivera Gmail API i företagets Google Cloud-projekt.
 2. Konfigurera Google Auth Platform: branding, supportkontakt, domäner, integritetspolicy, användarvillkor och målgrupp. För ett vanligt Gmail-konto används extern målgrupp; lägg till `mg.vitvaror@gmail.com` som testanvändare under test.
-3. Skapa en OAuth-klient av typen Web application. Begär bara `https://www.googleapis.com/auth/gmail.readonly`.
+3. Öppna den befintliga klienten av typen Web application i Google Auth Platform → Clients. Begär bara `https://www.googleapis.com/auth/gmail.readonly`.
 4. Registrera exakt callback för respektive installation:
    - Node: `APP_ORIGIN` följt av `/api/gmail/callback`.
-   - Sites: `https://mg-fakturakoll-sharbel.asdasdsa213.chatgpt.site/api/gmail/callback`.
+   - Sites: `https://mg-fakturakoll-sharbel.sharbelrasho.chatgpt.site/api/gmail/callback`.
 5. Sätt `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` och vid behov `GMAIL_ACCOUNT=mg.vitvaror@gmail.com` i respektive miljös skyddade konfiguration. Node använder ignorerad `.env`; Sites använder Sites runtime secrets. GitHub-push överför inga sådana uppgifter.
 6. Bevara befintlig krypteringsnyckel: Node `BANK_DATA_KEY`; Sites `BANK_DATA_ENCRYPTION_KEY`. De har olika format och är inte utbytbara. Rotera eller ersätt inte fungerande banknycklar för att aktivera Gmail.
 7. Öppna Import eller Gmail-sidan och välj Koppla Gmail. Kontot verifieras mot Gmail-profilen. Endast företagskontot accepteras. Kontrollera sedan en känd faktura hela vägen till original, registrering och bankförslag.
@@ -26,10 +26,12 @@ Filformat kontrolleras mot bytesignaturen. Högst 15 MB per fil, 50 MB per körn
 
 Node har serverbaserad Gmail-hämtning var 15 minut efter anslutning, oberoende av bankens intervall. Ändra till manuellt, 15/30/60/240/1440 minuter i Inställningar. Håll Node-processen igång via driftens processhanterare. Ingen öppen webbläsare behövs. Senaste lyckade hämtning och nästa möjliga hämtning visas i Gmail-inställningarna.
 
-Sites har separat drift. `gmail_auto_sync` är en autentiserad MCP-operation med ägarisolering, beständig låsning och 15 minuters spärr. Den är förberedd för en Sites-länkad molnautomation. Ingen ny Gmail-automation har aktiverats i denna leverans eftersom Google-konfiguration och ett verkligt medgivande saknas. Verifiera först hämtning via det anslutna Sites-verktyget från en ny molnkörning; anslut därefter ett återkommande Sites-schema. Produktionsschemat ska endast meddela vid meningsfull ändring, fel eller behov av användaråtgärd. Befintligt bankschema påverkas inte.
+Sites äger sitt medgivande, sin krypteringsnyckel och sin dokumentkö. Kontrollera alltid den aktuella publicerade adressen vid ett domänbyte. Lägg till den exakta returadressen i den befintliga klientens **Authorized redirect URIs** innan en ny Google-inloggning behövs. Ett fungerande sparat medgivande bekräftar inte att en ny returadress redan finns hos Google.
 
-Sites tolkar dokument lokalt i webbläsaren vid granskning. Serverbaserad obevakad OCR och automatisk fakturaregistrering ingår i Node-versionen, men är inte implementerade i Sites Worker. Detta är en kvarstående skillnad, inte en verifierad automatisk produktionskedja.
+Under **Sites → MG Fakturakoll → scheman** ska det finnas högst ett aktivt jobb för Gmail. Det läser `gmail_sync_status`, respekterar `sync_eligibility` och anropar `gmail_auto_sync` en gång när det är tillåtet. Kontrollera både schemats körhistorik och ett nytt slutfört hämtningskvitto i MG. Dokumentautomatik och schemats aktiveringsflagga räcker inte som bevis. En kvarvarande sidmarkör fortsätter vid nästa körning. Vid väntetid eller oklart resultat får jobbet inte tvångsköras.
+
+Text från PDF kan läsas i Sites. Skannade original och bilder väntar i dokumentkön på en ansluten OCR-arbetare. Kontrollera `queue_health` och tid för senaste kontakt. Vid domänbyte behöver GitHubs `MG_SITES_ORIGIN` och Windows-jobbet `MGFakturakoll-LocalOCR` kontrolleras var för sig. Windows lagrar sin adress och behörighet med DPAPI för samma användare. Återanvänd aldrig en arbetsnyckel på ett annat projekt. En tom kö säger inget om huruvida underlagen är färdiggranskade.
 
 ## Tester
 
-`npm run check` och `npm test` verifierar Node-koden. Google-svar är simulerade. PDF- och OCR-testerna läser riktiga syntetiska filer med de installerade motorerna. HTTPS-tester verifierar inloggning, state, fel konto, kryptering, arkiverad Gmail-import, återkommande hämtning och spårbara korrigeringar. Sites har en separat TypeScript-kontroll och testsvit med lokal SQLite som D1-adapter. Verkligt Google-medgivande kräver användarens konto och återstår att verifiera.
+`npm run check` och `npm test` verifierar Node-koden. Google-svar är simulerade. PDF- och OCR-testerna läser riktiga syntetiska filer med de installerade motorerna. HTTPS-tester verifierar inloggning, state, fel konto, kryptering, arkiverad Gmail-import, återkommande hämtning och spårbara korrigeringar. Sites har en separat TypeScript-kontroll och testsvit med lokal SQLite som D1-adapter. Verifiera verklig åtkomst i rätt Sites-projekt med aktuell körhistorik.

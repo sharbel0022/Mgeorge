@@ -86,7 +86,13 @@ function secret(): string {
 export function storageReady(): boolean { try { secret(); return true; } catch { return false; } }
 export const encrypt = (owner: string, purpose: string, value: unknown) => seal(secret(), owner, purpose, value);
 export const decrypt = <T>(owner: string, purpose: string, value: string) => unseal<T>(secret(), owner, purpose, value);
-export const configurationStatus = () => runtimeBankStatus(env as unknown as Record<string, unknown>);
+export function configurationStatus() {
+  const settings = env as unknown as Record<string, unknown>;
+  return { ...runtimeBankStatus(settings),
+    storageIssue: storageReady() ? null : settings.BANK_DATA_ENCRYPTION_KEY ? 'invalid' : 'missing',
+    // Presence alone never proves authority. The callback validates the actual binding.
+    companyEvidenceMissing: !settings.BANK_COMPANY_AUTHORIZATIONS };
+}
 export const bankRedirectUrl = () => runtimeBankRedirectUrl(env as unknown as Record<string, unknown>);
 
 export async function application(owner: string): Promise<BankApplicationRow | null> {
