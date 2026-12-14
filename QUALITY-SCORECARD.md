@@ -1,3 +1,9 @@
+## 2026-12-14 — Ny releaseacceptans för PR #72
+
+**Målet 9,5/10 är inte uppnått.** Ny fryst OCR ger 100 % precision men 91,8 % recall och 63/100 kompletta normalfall; faktisk registrering 16/100, noll felaktiga. Tidigare påstående om noll felaktiga registreringar saknade nedströms mätning. Backup fortsätter nu över dygn med beständiga checkpoints; full adminpanel för ombearbetning, registreringsskydd, företagsgränser och beroenden är rättade. 368 produktfiler. Konservativ bedömning 275,5/330 (8,35/10); fulla slutgrindar måste knytas till exakt käll-SHA i PR-kvittot.
+
+[Ny rapport och 33 områden](docs/release-acceptance-2026-12-14/README.md) · [Förberedd publicering och externa steg](docs/release-acceptance-2026-12-14/release-runbook.md). Ingen produktion, main, verkligt schema eller massbatch har ändrats. Liveobservation: 683 original, 35 kopierade/0 verifierade; 689 i granskning; backupuppgift avstängd; bank frånkopplad. Produktion är FAILED/BLOCKED, inte enbart externt blockerad.
+
 ## 2026-12-14 · Slutleverans och ny bedömning efter OCR-, triage-, backup- och CI-verifiering
 
 **275,0/330 eller 8,33/10**, upp +10,5 från 264,5/330. **29 av 33** områden når minst 8,0; **3 av 33** når 9,5 (#9 PDF, #14 Dokumentgranskning, #32 Kod/tester); **0** områden har status `FAILED`. [Samtliga 33 bedömningar, bevis och kvarvarande begränsningar](docs/final-completion-2026-12-14/README.md#7-bedömning-av-samtliga-33-kvalitetsområden).
