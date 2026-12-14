@@ -254,6 +254,8 @@ html body .control-connection {font-size:13px}
 html body :is(.onboarding-shell,.onboarding-shell h1,.onboarding-shell h2,.onboarding-eyebrow,.onboarding-shell button,.onboarding-shell li,.onboarding-muted,.onboarding-notice) {font-family:inherit;color:var(--ink)}
 html body :is(.onboarding-section,.onboarding-shell button,.onboarding-badge,.onboarding-notice,.onboarding-shell fieldset,.onboarding-shell .bank-summary>div) {background:var(--card);border-color:var(--line);border-radius:14px;color:var(--ink)}
 html body .onboarding-notice {background:var(--soft);border-left:3px solid var(--blue)}
+html body .onboarding-shell .onboarding-error {background:var(--card);border-color:var(--line);border-left-color:var(--red)}
+html body .onboarding-shell .onboarding-error > p {color:var(--ink)}
 html body .onboarding-shell .onboarding-primary {background:#2356da;color:#fff}
 html body .onboarding-shell button:hover:not(:disabled) {background:var(--soft);color:var(--blue)}
 html body .onboarding-shell .onboarding-primary:hover:not(:disabled) {background:#1b43ac;color:white}

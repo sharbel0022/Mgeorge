@@ -65,10 +65,11 @@ async function exercise(browser,engine,app,site,mobile,visual){
   };
   try{
     if(visual){
-      // The last-refresh footer includes local time. Freeze Date for snapshots only.
-      // Keep timers, requestAnimationFrame, the server and interaction tests on real time.
-      await page.clock.setFixedTime(new Date('2026-12-14T10:00:00Z'));
       await page.addInitScript({path:resolve('sites/node_modules/axe-core/axe.min.js')});
+      const auditPage=()=>page.evaluate(async()=>{
+        const result=await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}});
+        return {version:axe.version,incomplete:result.incomplete.map(x=>x.id),violations:result.violations.flatMap(r=>r.nodes.map(n=>[r.id,n.target.join(' '),n.failureSummary.slice(0,260)]))};
+      });
       for(const mode of ['light','dark']){
         await go('overview');
         await appearance.click();await theme(mode==='light'?'Ljust':'Mörkt');await close();
@@ -80,12 +81,21 @@ async function exercise(browser,engine,app,site,mobile,visual){
           await go(view);
           if(!legal)assert.equal(await page.locator('html').getAttribute('data-theme'),mode);
           await settled(page);
-          const audit=await page.evaluate(async()=>{
-            const result=await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}});
-            return {version:axe.version,incomplete:result.incomplete.map(x=>x.id),violations:result.violations.flatMap(r=>r.nodes.map(n=>[r.id,n.target.join(' '),n.failureSummary.slice(0,260)]))};
-          });
+          if(view==='/bank')assert.equal(await page.locator('.onboarding-error').count(),0);
+          const audit=await auditPage();
           report.axe.push({runtime,mode,view,...audit});
           if(audit.violations.length)failure('axe '+JSON.stringify(audit.violations));
+          // Normalize only the visible last-refresh timestamp for screenshots, after
+          // verifying its format. Banking and all other data keep their real clock.
+          if(!view.startsWith('/')){
+            const stamp=page.locator(site?'.page-footer > span:last-child':'.page-foot > span:last-child');
+            await stamp.evaluate((el,isSite)=>{
+              const text=el.firstChild;
+              const pattern=isSite?/^Senast hämtat \/ sparat \d\d:\d\d/:/^Uppdaterad \d{4}-\d\d-\d\d \d\d:\d\d/;
+              if(!text||text.nodeType!==3||!pattern.test(text.data))throw Error('Missing refresh time in footer');
+              text.data=text.data.replace(pattern,isSite?'Senast hämtat / sparat 12:00':'Uppdaterad 2026-12-14 12:00');
+            },site);
+          }
           const disabled=await page.locator('button:disabled:visible,input:disabled:visible,select:disabled:visible').evaluateAll(nodes=>nodes.map(n=>[n.getAttribute('aria-label')||n.innerText||n.name,n.title||n.getAttribute('aria-describedby')||n.getAttribute('aria-description')||'']));
           if(disabled.length)report.disabled.push({runtime,view,mode,disabled});
           for(const width of widths){
@@ -112,6 +122,18 @@ async function exercise(browser,engine,app,site,mobile,visual){
           }
           save();
         }
+      }
+      if(site){
+        step='dark-bank-stale';
+        await page.clock.setFixedTime(new Date(Date.now()+3600000));
+        await go('/bank');
+        await page.locator('.onboarding-error > p').waitFor();
+        await page.getByRole('button',{name:'Läs in aktuell status'}).waitFor();
+        assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
+        const audit=await auditPage();
+        report.axe.push({runtime,mode:'dark',view:'/bank-stale',...audit});
+        if(audit.violations.length)failure('axe '+JSON.stringify(audit.violations));
+        await page.screenshot({path:join(out,'Sites-dark-bank-stale.png'),fullPage:true});
       }
       return;
     }
