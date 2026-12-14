@@ -130,7 +130,18 @@ async function run(runtime,service,role){
         await input.setInputFiles(file);
         await dialog.getByText(file.name).waitFor();
         await dialog.locator('input[type=checkbox]').first().check();
+        await page.setViewportSize({width:320,height:820});
+        const footer=dialog.locator('.modal-footer');
+        await footer.scrollIntoViewIfNeeded();
+        const actions=footer.getByRole('button');
+        assert.deepEqual(await actions.allTextContents().then(labels=>labels.map(text=>text.trim())),['Avbryt','Spara granskad faktura']);
+        for(const action of await actions.all()){
+          const box=await action.boundingBox();
+          assert.ok(box&&box.x>=0&&box.x+box.width<=320&&box.y>=0&&box.y+box.height<=820,'Dialog button clipped at 320px');
+        }
+        await page.screenshot({path:join(output,'Sites-invoice-dialog-320.png')});
         await post('/api/state',()=>click('Spara granskad faktura'));
+        await page.setViewportSize({width:1440,height:940});
       }else{
         await post('/api/documents',()=>choose('upload-invoice',file));
         await field('direction').selectOption('supplier');
@@ -654,7 +665,13 @@ async function run(runtime,service,role){
     }
     if(sites){
       // These routes cause a real document load. Finish them after same-page navigation.
+      const ready=async()=>{
+        await page.locator('.sidebar:visible a.workspace[aria-label*="Syntetiska Test AB"]').waitFor();
+        if(name==='settings')await page.getByRole('link',{name:/^0 mejlutkast/}).waitFor();
+      };
+      await ready();
       for(const link of await page.locator('a[href="/bank"]:visible,a[href="/gmail"]:visible,a[href="/kundmeddelanden"]:visible').all()){
+        await ready();
         const href=await link.getAttribute('href');
         await asserted(link,'Öppna '+href+' med fungerande retur',async()=>{
           const popup=await link.getAttribute('target')==='_blank';
