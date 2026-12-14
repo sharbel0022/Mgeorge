@@ -94,6 +94,28 @@ export async function localRuntime(sites){
         }
       }
     }
-    return {origin,close,restart:async()=>{await stop();await start();}};
+    // Test-only access to this freshly created, synthetic database. No service
+    // endpoint is added and no provider or production credentials are accepted.
+    function query(sql){
+      if(sites){
+        writeFileSync(join(work,'fixture-query.sql'),sql,{mode:0o600});
+        try{
+          const result=execFileSync(process.execPath,[wrangler,'d1','execute','DB',...flags,'--file','fixture-query.sql','--json'],{...options,maxBuffer:16e6});
+          return JSON.parse(result).flatMap(item=>item.results||[]);
+        }catch(error){throw Error('Synthetic D1 query failed: '+String(error.stdout||error.stderr||error.message).slice(-1800));}
+      }
+      const database=new DatabaseSync(join(work,'data/mgeorge.sqlite'));
+      try{if(/^\s*(?:SELECT|WITH|PRAGMA)\b/i.test(sql))return database.prepare(sql).all().map(row=>({...row}));database.exec(sql);return [];}finally{database.close();}
+    }
+    async function enableBackups(){
+      await stop();
+      if(sites){
+        const path=join(work,'dist/server/wrangler.json'),config=JSON.parse(readFileSync(path,'utf8'));
+        config.vars={...config.vars,BACKUP_ENABLED:'true',BACKUP_ENCRYPTION_KEY:'8'.repeat(64)};
+        writeFileSync(path,JSON.stringify(config));
+      }else Object.assign(env,{MG_BACKUP_DIRECTORY:join(work,'synthetic-backups'),MG_BACKUP_KEY:'8'.repeat(64)});
+      await start();
+    }
+    return {origin,close,query,enableBackups,restart:async()=>{await stop();await start();}};
   }catch(error){await close();throw error;}
 }
