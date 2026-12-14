@@ -1,3 +1,11 @@
+## 2026-12-14 · Gemensamt gränssnitt i Node och Sites
+
+[Rapport om design, prestanda, kontrollmatris och 33 områden](docs/premium-2026-12-14/README.md) för gränssnittet på `c80b85a` och sista ändringen i företagstestet på `fb44626`. [PR 72](https://github.com/sharbel0022/Mgeorge/pull/72) fortsätter på `codex/mgeorge-final-complete-verification` mot main.
+
+- Färger, teman, kassaflöde, kort med 3D-effekt och rörelseinställningar delas av applikationerna. Källan till registrerade belopp och bankens verifiering hålls isär. 60 oanvända komponentfiler har tagits bort. 361 produkt- och konfigurationsfiler återstår enligt rapportens avgränsning.
+- I den isolerade kontrollen verifierades 1 601 av 1 613 kontrollrader per läge, med tolv externa åtgärder blockerade. Separat kördes 156 kontroller för rörelse och interaktion, jämförelse av 360 bilder och automatiska tillgänglighetsprov. Testfallen täcker en delmängd av möjliga data, användartillstånd och enheter.
+- **FAILED för produktion.** Full audit för Sites är underkänd. Paketversionerna har behållits. OCR, integrationsbevis, skärmläsare, fältmätningar och återställning i drift återstår. Ingen produktionspublicering. [Fortsätt här](docs/premium-2026-12-14/README.md#fortsätt-här).
+
 ## 2026-12-14 · Lokal leveranskandidat för granskning
 
 Utgångspunkt är `origin/main` vid `2d39209`. [Samlad leveransrapport](docs/verification-2026-12-14/README.md) för applikationskod `dba796d` och slutlig teständring `60407b6` på `codex/mgeorge-final-complete-verification`. Rapporten innehåller samtliga 33 betyg, underlag för lokala beslut och begränsningar.

@@ -1,3 +1,9 @@
+## 2026-12-14 · Ny bedömning efter omarbetade gränssnitt
+
+**264,5/330 eller 8,02/10**, tidigare 261,5/330. 27 av 33 områden når 8. Inget når 9,5. [Alla 33 bedömningar med belägg](docs/premium-2026-12-14/README.md#ny-bedömning-av-de-33-områdena) och [de sju specifika produktmålen](docs/premium-2026-12-14/README.md#bedömning-av-produktmålen).
+
+Design och startsida höjs från 8 till 9, navigation och mobil från 8,5 till 9. Grunden är två teman, jämförelser i sex bredder, periodfilter med kontrollerade belopp, stabila klickytor, fokusprov och tre webbmotorer. Övriga bedömningar är oförändrade. Produktionskravet är **FAILED**. Full Sites-audit, OCR-täckning och externa driftbevis kvarstår.
+
 ## 2026-12-14 · Slutkontroll av Node och Sites
 
 **261,5/330 eller 7,92/10**, tidigare 258,5/330. 27 av 33 områden ligger på minst 8. Inget har belägg för 9,5. Produktionsmålet är **FAILED**. [Alla 33 bedömningar med ändringar, prov och kvarstående gränser](docs/verification-2026-12-14/README.md#bedömning-av-alla-33-områden).
