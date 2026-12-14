@@ -5,6 +5,7 @@ import {mkdirSync,writeFileSync,readFileSync,existsSync} from 'node:fs';
 import {resolve,join} from 'node:path';
 import {chromium,firefox,webkit} from 'playwright';
 import {localRuntime} from './local-runtime.mjs';
+import {captureSource,sourceSummary,runtimeInfo} from '../../scripts/quality/core.mjs';
 
 const out=resolve(process.argv[2]||'.codex-work/appearance');
 mkdirSync(out,{recursive:true,mode:0o700});
@@ -14,7 +15,7 @@ const views={
   Node:'overview customers suppliers bank connections import review messages settings history help'.split(' '),
   Sites:'overview receivable payable bank connections imports review documents messages settings history contacts /bank /gmail /kundmeddelanden'.split(' ')
 };
-const report={synthetic:true,versions:{},checks:[],screens:[],axe:[],errors:[],disabled:[]};
+const report={synthetic:true,source:sourceSummary(captureSource()),runtime:runtimeInfo(),startedAt:new Date().toISOString(),versions:{},checks:[],screens:[],axe:[],errors:[],disabled:[]};
 const save=()=>writeFileSync(join(out,'report.json'),JSON.stringify(report,null,2),{mode:0o600});
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 async function settled(page){
@@ -289,4 +290,6 @@ for(const site of [false,true]){
   }finally{await app.close();save()}
 }
 console.log({checks:report.checks.length,screens:report.screens.length,scans:report.axe.length,errors:report.errors.length});
-if(report.errors.length)process.exitCode=1;
+report.finishedAt=new Date().toISOString();report.sourceAfter=sourceSummary(captureSource());
+report.sourceChangedDuringRun=report.source.commit!==report.sourceAfter.commit||report.source.contentSha256!==report.sourceAfter.contentSha256;save();
+if(report.errors.length||report.sourceChangedDuringRun)process.exitCode=1;
