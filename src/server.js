@@ -41,6 +41,10 @@ import {buildPaymentOverview,invoiceAnalysis} from '../packages/payments/index.j
 import {bankSpecificationCandidates,confirmBankSpecificationLink,revokeBankSpecificationLink,bankSpecificationPresentation,bankApiOriginal} from '../packages/bankgiro/index.js';
 
 function assertLegacyBankRuntime(){if(isCompanyBankSyncDatabase(db))throw Object.assign(bad(409,'Företagets bankhämtning och avstämning kräver den registrerade företagsanslutningen.'),{code:'company_sync_required'});}
+function allocationIssue(transaction){
+  if(!transaction?.original_verified)return 'Ett bevarat och verifierbart bankoriginal krävs före en ny fakturaallokering.';
+  return transaction.account_consent_issue||'';
+}
 function reconcileAndPrepare(){assertLegacyBankRuntime();const suggestions=runReconciliation(db);prepareMessages(db);return suggestions;}
 
 function config(){
@@ -796,7 +800,9 @@ async function companyRoute(req,res,url,path){
     }catch(e){db.exec('ROLLBACK');throw e;}
   }
   if(path==='/api/bank-transactions'&&req.method==='GET'){
-    const suggestions=matchingSuggestions(db);return json(res,200,{items:listTransactions(db).map(t=>({...t,specification_link:bankSpecificationPresentation(db,t.id,req.principal),status:t.status==='unmatched'&&suggestions.some(s=>s.transaction_id===t.id)?'suggested':t.status}))});
+    const transactions=listTransactions(db);
+    const suggested=new Set(matchingSuggestions(db,{transactions}).map(s=>s.transaction_id));
+    return json(res,200,{items:transactions.map(t=>({...t,specification_link:bankSpecificationPresentation(db,t.id,req.principal),status:t.status==='unmatched'&&suggested.has(t.id)?'suggested':t.status}))});
   }
   if(path==='/api/bank-specifications'&&req.method==='GET')return json(res,200,bankSpecificationCandidates(db,requiredString(url.searchParams.get('transaction_id'),'Bankhändelse'),req.principal));
   if(path==='/api/bank-specification-links'&&req.method==='POST')return json(res,200,confirmBankSpecificationLink(db,await readBody(req),req.principal,()=>assertSessionStillAuthorized(req)));
@@ -816,9 +822,12 @@ async function companyRoute(req,res,url,path){
     audit(db,b.excluded?'transaction_excluded':'transaction_restored',{id:b.id,reason:optionalString(b.reason,500)});return json(res,200,{updated:true});
   }
   if(path==='/api/suggestions'&&req.method==='GET'){
-    const customers=new Set(listInvoices(db).filter(i=>i.direction==='customer'&&i.kind!=='credit').map(i=>i.id));
-    const items=analyzeReconciliation(reconciliationData(db)).filter(s=>s.invoice_id&&s.amount_cents>0).map(s=>({...s,confidence:s.safe?'high':'medium'}));
-    return json(res,200,{items:[...items,...matchingSuggestions(db).filter(s=>!customers.has(s.invoice_id))]});
+    const evidence=reconciliationData(db,{owner:req.principal});
+    const customers=new Set(evidence.invoices.filter(i=>i.direction==='customer'&&i.kind!=='credit').map(i=>i.id));
+    const items=analyzeReconciliation(evidence).filter(s=>s.invoice_id&&s.amount_cents>0).map(s=>({...s,confidence:s.safe?'high':'medium'}));
+    const allocation_issues=Object.fromEntries(evidence.transactions.filter(t=>!t.original_verified||t.account_consent_issue)
+      .map(t=>[t.id,allocationIssue(t)]));
+    return json(res,200,{items:[...items,...matchingSuggestions(db,evidence).filter(s=>!customers.has(s.invoice_id))],allocation_issues});
   }
   if(path==='/api/reconciliation'&&req.method==='POST')return json(res,200,{items:reconcileAndPrepare()});
   if(path==='/api/customer-messages'&&req.method==='GET')return json(res,200,{items:listMessages(db)});
@@ -920,8 +929,8 @@ async function companyRoute(req,res,url,path){
     try{
       assertSessionStillAuthorized(req);
       const transaction=reconciliationData(db,{owner:req.principal}).transactions.find(t=>t.id===transactionId);
-      if(!transaction?.original_verified)throw bad(409,'Ett bevarat och verifierbart bankoriginal krävs före en ny fakturaallokering.');
-      if(transaction.account_consent_issue)throw bad(409,transaction.account_consent_issue);
+      const issue=allocationIssue(transaction);
+      if(issue)throw bad(409,issue);
       allocate(db,invoiceId,transactionId,Number(b.amount_cents),{transactionOpen:true});db.exec('COMMIT');
     }catch(e){db.exec('ROLLBACK');if(e.status)throw e;throw bad(400,/UNIQUE/.test(e.message)?'Den här matchningen finns redan':e.message);}
     return json(res,201,{ok:true});

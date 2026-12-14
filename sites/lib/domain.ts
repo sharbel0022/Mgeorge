@@ -344,7 +344,7 @@ function cleanInvoice(raw:any,existing?:Invoice,company?:State['company']):Invoi
   i.referenceOriginal={};
   for(const key of ['invoice_number','reference','issuer_name'] as const)if(original[key]!=null){str(original[key],key==='issuer_name'?200:100);i.referenceOriginal[key]=original[key];}
  }
- if([i.vat,i.net].some(n=>n!=null&&(!Number.isSafeInteger(n)||n<0))||i.vat!=null&&i.net!=null&&i.vat+i.net!==i.total)throw new Error('Netto och moms måste stämma med fakturabeloppet.');
+ if([i.vat,i.net].some(n=>n!=null&&(!Number.isSafeInteger(n)||n<0||n>i.total))||i.vat!=null&&i.net!=null&&i.vat+i.net!==i.total)throw new Error('Netto och moms måste stämma med fakturabeloppet.');
  if(!i.party||!i.number)throw new Error("Namn och fakturanummer behövs.");if(i.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(i.email))throw new Error("Kontrollera e-postadressen.");if(i.due&&i.due<i.issued)throw new Error("Förfallodatum får inte vara före fakturadatum.");return i;
 }
 function cleanReportEvidence(raw:any):Record<string,string>|undefined{

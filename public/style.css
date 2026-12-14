@@ -52,3 +52,10 @@
 .company-switcher select{max-width:190px;min-height:38px;padding:5px 24px 5px 8px;background:#fff;color:#171717;border:1px solid #aaa;border-radius:6px;font:inherit;font-size:13px}
 .top-actions:has(.company-switcher){flex-wrap:wrap}
 @media(max-width:600px){.company-switcher{max-width:170px}.company-switcher select{max-width:100%}}
+@media(max-width:480px){
+  .topbar{display:grid;grid-template-columns:auto minmax(0,1fr);row-gap:12px}
+  .topbar .heading-wrap{grid-column:1/-1;grid-row:2;min-width:0;overflow-wrap:anywhere}
+  .top-actions{justify-self:end;min-width:0;max-width:100%;justify-content:flex-end}
+  .topbar .top-actions>.icon-button:not(.notification-button){display:inline-flex}
+  .history-event>div{min-width:0;overflow-wrap:anywhere}
+}

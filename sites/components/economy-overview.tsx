@@ -6,8 +6,8 @@ import {economySummary} from '@/lib/economy-summary.js';
 import {ControlButton,ControlConnections,ControlProgress,ControlQueue,type ControlOverview,type ControlTask} from './payment-control';
 
 type Area='review'|'receivable'|'payable'|'bank'|'documents'|'connections'|'settings';
-type Props={state:State;data:ControlOverview|null;loading:boolean;error:string;demo:boolean;signedIn:boolean;busy:boolean;start:()=>void;open:(area:Area)=>void;task:(task:ControlTask)=>void;invoice:(id:string)=>void;demoToggle:()=>void;retry?:()=>void};
-export default function EconomyOverview({state,data,loading,error,demo,signedIn,busy,start,open,task,invoice,demoToggle,retry}:Props){
+type Props={state:State;data:ControlOverview|null;loading:boolean;error:string;demo:boolean;signedIn:boolean;busy:boolean;canStart?:boolean;start:()=>void;open:(area:Area)=>void;task:(task:ControlTask)=>void;invoice:(id:string)=>void;demoToggle:()=>void;retry?:()=>void};
+export default function EconomyOverview({state,data,loading,error,demo,signedIn,busy,canStart=true,start,open,task,invoice,demoToggle,retry}:Props){
   const [showConnections,setShowConnections]=useState(false);
   const ready=!loading&&!error&&(demo||signedIn&&!!data);
   const economy=demo?economySummary(state):data?.economy;
@@ -24,7 +24,7 @@ export default function EconomyOverview({state,data,loading,error,demo,signedIn,
     {title:'Behöver granskas',value:ready?(demo?'Demoläge':String(data?.counts.review??'—')):'—',note:ready?`${pending} underlag bearbetas eller väntar. Endast beslut visas här.`:'Inga nollvärden visas innan uppgifterna är hämtade.',area:'review'},
   ];
   return <div className="economy-overview">
-    <section className="economy-heading"><div><div className="eyebrow">{demo||!loading&&signedIn?state.company.name:'Din arbetsyta'}</div><h1>Ekonomiöversikt</h1><p>Betalningar, fakturor och det som behöver ditt beslut.</p></div><ControlButton busy={busy} disabled={!signedIn||demo||!data||!!error} onClick={start}/></section>
+    <section className="economy-heading"><div><div className="eyebrow">{demo||!loading&&signedIn?state.company.name:'Din arbetsyta'}</div><h1>Ekonomiöversikt</h1><p>Betalningar, fakturor och det som behöver ditt beslut.</p></div><ControlButton busy={busy} disabled={!canStart||!signedIn||demo||!data||!!error} onClick={start}/></section>
     <p className="economy-safe-note"><ShieldCheck size={16}/> Inga kundmejl skickas och inga bankbetalningar utförs av kontrollen.</p>
     {!ready&&<div className="economy-notice" role={!loading&&error?'alert':'status'}>{loading?'Hämtar ekonomiöversikten…':error?'Uppgifterna kunde inte uppdateras. Beloppen visas inte som noll; försök hämta status igen.':!demo&&!signedIn?'Logga in för att se företagets ekonomi.':'Ekonomiuppgifterna är inte tillgängliga ännu.'}{!loading&&error&&retry&&<button className="btn" onClick={retry}>Hämta översikten igen</button>}</div>}
     {ready&&economy&&!economy.valid&&<div className="economy-notice" role="alert">Sammanställningen behöver kontrolleras: {economy.issues.join(' ')} <button className="text-button" onClick={()=>open('review')}>Öppna granskning</button></div>}

@@ -283,9 +283,9 @@ export function listTransactions(db) {
 export function paymentSign(invoice){return (invoice.direction==='customer'?1:-1)*(invoice.kind==='credit'?-1:1);}
 function normalized(value){return String(value||'').normalize('NFKC').toLocaleLowerCase('sv-SE').replace(/[^\p{L}\p{N}]/gu,'');}
 /** Föreslår fakturamatchningar när betalningsriktning, referens eller betalare och belopp uppfyller reglerna; förslag är inte bekräftade betalningar. */
-export function matchingSuggestions(db){
-  const allInvoices=listInvoices(db),invoices=allInvoices.filter(i=>i.remaining_cents>0),out=[];
-  for(const t of listTransactions(db)){
+export function matchingSuggestions(db,{invoices:allInvoices=listInvoices(db),transactions=listTransactions(db)}={}){
+  const invoices=allInvoices.filter(i=>i.remaining_cents>0),out=[];
+  for(const t of transactions){
     if(t.excluded||t.is_aggregate||t.available_cents<=0)continue;
     const ref=normalized(t.reference),party=normalized(t.payer);
     for(const i of invoices){

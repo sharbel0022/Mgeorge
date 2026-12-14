@@ -73,7 +73,14 @@ function manualInvoiceInterpretation(text:string,context:InvoiceTextContext={}){
  if(kind==='credit')warnings.push('Kreditfakturan behöver hanteras i kreditflödet. Ingen ny fakturaskuld föreslås.');
  if(kind==='receipt')warnings.push('Underlaget är ett kvitto. Kontrollera betalningen innan en fakturaskuld registreras.');
  const referenceOriginal=Object.fromEntries([['invoice_number',value('invoice_number')],['reference',value('reference')],['issuer_name',extraction.details?.supplier?.name]].filter(([,value])=>typeof value==='string'&&!!value));
- return {extraction,warnings,fields:{number:string('invoice_number'),total,issued:string('issued_at'),due:string('due_at'),ocr:string('reference'),referenceOriginal,bankgiro:string('bankgiro'),reviewed:false,note:'',foreignCurrency}};
+ const vat=value('vat_cents'),net=value('net_cents');
+ const balanced=total!==''&&typeof vat==='number'&&typeof net==='number'&&Number.isSafeInteger(vat)&&Number.isSafeInteger(net)
+   &&vat>=0&&net>=0&&vat+net===amount;
+ return {extraction,warnings,fields:{
+   number:string('invoice_number'),total,issued:string('issued_at'),due:string('due_at'),ocr:string('reference'),referenceOriginal,
+   organizationNumber:string('organization_number'),vat:balanced?(vat/100).toFixed(2):null,net:balanced?(net/100).toFixed(2):null,
+   bankgiro:string('bankgiro'),reviewed:false,note:'',foreignCurrency
+ }};
 }
 export function extractInvoiceText(text:string,original?:ReturnType<typeof manualInvoiceInterpretation>['fields']['referenceOriginal']){const fields=manualInvoiceInterpretation(text).fields;return {...fields,referenceOriginal:original??fields.referenceOriginal};}
 export async function readInvoiceFile(file:File,ownEmail:string){

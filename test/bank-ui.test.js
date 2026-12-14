@@ -152,6 +152,24 @@ test('expired sessions erase private state and browser history cannot restore it
   assert.equal(view.run('state.audit.length'),0);assert.doesNotMatch(view.html(),/PRIVATE/);
 });
 
+test('Back reloads audit and late history responses never replace a different page',async()=>{
+  const view=ui();
+  let release;
+  view.set('gate',new Promise(resolve=>{release=resolve;}));
+  view.run("api=path=>{if(path!=='/audit')throw Error(path);return gate};navigate('history')");
+  assert.match(view.html(),/Hämtar historik/);
+  view.run("navigate('settings')");
+  const before=view.html();
+  release({items:[{action:'late',details:'Discard this'}]});
+  await Promise.resolve();
+  assert.equal(view.run('state.audit.length'),0);
+  assert.equal(view.html(),before);
+  view.run("location.search='?tab=history';api=async()=>({items:[{action:'invoice_created',created_at:'2026-01-01',details:'Fresh event'}]})");
+  view.dispatch('popstate');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.match(view.html(),/Fresh event/);
+});
+
 test('a refresh completed after authentication loss cannot restore company records',async()=>{
   const view=ui();let release;const gate=new Promise(resolve=>{release=resolve;});
   view.set('gate',gate);view.set('responses',{'/dashboard':{},'/invoices':{items:[{secret:'PRIVATE RESPONSE'}]},'/bank-transactions':{items:[]},'/allocations':{items:[]},'/bank/status':{configured:false,connections:[]},'/settings':{company_name:'PRIVATE COMPANY'},'/gmail/status':{},'/suggestions':{items:[]},'/imports':{items:[]},'/documents':{items:[]}});
