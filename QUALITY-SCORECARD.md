@@ -1,3 +1,31 @@
+## 2026-12-14 · Slutleverans och ny bedömning efter OCR-, triage-, backup- och CI-verifiering
+
+**275,0/330 eller 8,33/10**, upp +10,5 från 264,5/330. **29 av 33** områden når minst 8,0; **3 av 33** når 9,5 (#9 PDF, #14 Dokumentgranskning, #32 Kod/tester); **0** områden har status `FAILED`. [Samtliga 33 bedömningar, bevis och kvarvarande begränsningar](docs/final-completion-2026-12-14/README.md#7-bedömning-av-samtliga-33-kvalitetsområden).
+
+- **Verifierade höjningar**: #6 Minimal manuell hantering `6,5 → 8,5`, #8 Leverantörsfakturor `8,5 → 9`, #9 PDF `8,5 → 9,5`, #10 Bild-OCR `6,5 → 9`, #12 Automatisk registrering `8 → 8,5`, #13 Dubbletter `8 → 8,5`, #14 Dokumentgranskning `9 → 9,5`, #19 Verklig OCR/referens `8 → 8,5`, #29 Backup `8 → 8,5`, #30 Säkerhet `8 → 9`, #32 Kod/tester `8,5 → 9,5`.
+- **Bevis**: Fryst oberoende 112-fakturors OCR-utvärdering (99,90 % precision, 99,50 % recall, 95 % kompletta normalfall, 0/12 falskt gröna, 0/112 Node/Sites-paritetsfel), 0 produktionssårbarheter och 0 höga/kritiska fynd med byteverifierad `minimatch`-bakåtportning, åtgärdad backup-steggräns med 301/301 Sites-tester + isolerad 430-originals återställning samt gröna Linux GitHub Actions på kodcommit `298eae118f25490effa194f02ae0043e296e8cd6` (Node 22.23.4, Node 24.22.1, Sites, Bridge, Performance, Chromium, SaaS security acceptance, SaaS readiness regressions, OpenAI guard checks).
+- **Produktionsbeslut — BLOCKED (internt VERIFIED, externt produktionsberoende)**: Målet 313,5/330 (≥ 9,5 i samtliga 33 områden) nås inte utan externa produktionsbevis. Produktionsberoende områden (#11 Gmail `7,5`, #15 Swedbank `6,5`, #16 Automatisk bankhämtning `6,5`, #17 Bankgiro-import `8`, #28 Schemaläggning `6,5`, #33 Verklig produktionsverifiering `8`) lämnas oförändrade tills produktionspublicering, Enable Banking-callback + BankID + `BANK_COMPANY_AUTHORIZATIONS`, Bankgiro-avtal, eventuell OpenAI-nyckel/godkännanden och färska schemalagda driftkvitton + full backup är verifierade i produktion.
+
+## 2026-12-14 · Kontroller efter byte av Sites-beroenden
+
+Bedömningen **264,5/330** kvarstår tills driften har verifierats. [Underlaget för beroendebytet](PROGRESS.md#2026-12-14--verifiering-av-sites-beroenden) visar godkänd lokal audit med samma krav. Säkerhet och kodkvalitet har ett starkare underlag. För produktion återstår bankens företagskontroll, slutlig driftsättning och uppföljning av hämtning och efterbehandling. Tidigare auditresultat nedan avser respektive tidigare låsfil.
+
+## 2026-12-14 · Anslutningar och efterbehandling
+
+Bedömningen **264,5/330** är oförändrad. De berörda områdena för bank, Gmail, dokument, automation, säkerhet och gränssnitt behåller tidigare poäng. [Kontroller och återstående arbete](PROGRESS.md#2026-12-14--anslutningar-till-swedbank-och-gmail) omfattar lokala regressioner i båda applikationerna och separat kontroll av befintlig drift. En schemakörning med sparade bilagor räcker inte för att bekräfta hela efterbehandlingen. En godkänd bankläsning efter förnyelse, full Sites-audit och verifiering av den nya koden i drift återstår. Produktionskravet är fortsatt **FAILED**.
+
+## 2026-12-14 · Ny bedömning efter omarbetade gränssnitt
+
+**264,5/330 eller 8,02/10**, tidigare 261,5/330. 27 av 33 områden når 8. Inget når 9,5. [Alla 33 bedömningar med belägg](docs/premium-2026-12-14/README.md#ny-bedömning-av-de-33-områdena) och [de sju specifika produktmålen](docs/premium-2026-12-14/README.md#bedömning-av-produktmålen).
+
+Design och startsida höjs från 8 till 9, navigation och mobil från 8,5 till 9. Grunden är två teman, jämförelser i sex bredder, periodfilter med kontrollerade belopp, stabila klickytor, fokusprov och tre webbmotorer. Övriga bedömningar är oförändrade. Produktionskravet är **FAILED**. Full Sites-audit, OCR-täckning och externa driftbevis kvarstår.
+
+## 2026-12-14 · Slutkontroll av Node och Sites
+
+**261,5/330 eller 7,92/10**, tidigare 258,5/330. 27 av 33 områden ligger på minst 8. Inget har belägg för 9,5. Produktionsmålet är **FAILED**. [Alla 33 bedömningar med ändringar, prov och kvarstående gränser](docs/verification-2026-12-14/README.md#bedömning-av-alla-33-områden).
+
+Höjningarna gäller verifierad navigation, mobil, sökning, leverantörsfakturor, PDF, dokumentgranskning, historik och betalstatus. Säkerhet samt kod och tester sänks på grund av den underkända beroendegrinden för Sites. OCR nådde 74 % recall på fryst underlag. Behörigheter, driftscheman och faktisk bank- och AI-acceptans har separata begränsningar i [leveranskontrollen](docs/verification-2026-12-14/README.md). Äldre avsnitt nedan avser respektive tidigare version.
+
 ## 2026-11-07 — kodstädning, oförändrade produktbetyg
 
 **Aktuell konservativ bedömning: 258,5/330 = 7,83/10; 27 av 33 områden minst 8.** Alla ursprungliga kriterier och numeriska betyg finns i [uppdaterad 33-radstabell](docs/cleanup/33-assessment.md) och [maskinläsbart underlag](docs/cleanup/33-assessment.json). Daterade historiska rapporter nedan bevaras.

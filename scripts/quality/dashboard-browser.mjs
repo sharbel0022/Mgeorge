@@ -83,7 +83,11 @@ try {
         if (ready) await page.waitForFunction(() => document.querySelector('input[aria-label="Sök i arbetsytan"]')?.disabled === false);
       }
       await action(page);
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'Page overflows the real viewport');
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth ? [] :
+        [...document.querySelectorAll('body *')].filter(n => n.getBoundingClientRect().right > innerWidth).slice(0,8)
+          .map(n => [n.localName, n.getAttribute('class'), Math.ceil(n.getBoundingClientRect().right)]));
+      assert.deepEqual(overflow, [], 'Page overflows the real viewport');
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await page.screenshot({ path: join(output, `dashboard-${receipt.results.length + 1}-${width}.png`), animations: 'disabled' });
       await Promise.all(pendingAssets);
       assert.equal(browserAssetsComplete(scenarioAssets), true, 'Scenario must load matching production HTML, JavaScript and CSS');
@@ -120,7 +124,7 @@ try {
   }, { view: 'settings' });
 
   await run('global reference search uses native keyboard and restores stable focus', 1440, async page => {
-    const input = page.getByRole('searchbox', { name: 'Sök i arbetsytan', exact: true });
+    const input = page.getByRole('combobox', { name: 'Sök i arbetsytan', exact: true });
     await input.fill('0000599');
     await page.getByRole('button', { name: /^Faktura 0000599\b/ }).waitFor();
     await input.press('ArrowDown');
@@ -174,7 +178,7 @@ try {
   }, { view: 'review' });
   for (const scenario of ['loading', 'error']) await run(`initial ${scenario} cannot invent zero financial totals`, 390, async page => {
     await page.getByText(scenario === 'loading' ? 'Hämtar ekonomiöversikten…' : /Uppgifterna kunde inte uppdateras/).waitFor();
-    assert.equal(await page.getByRole('searchbox', { name: 'Sök i arbetsytan', exact: true }).isDisabled(), true);
+    assert.equal(await page.getByRole('combobox', { name: 'Sök i arbetsytan', exact: true }).isDisabled(), true);
     assert.deepEqual(await page.locator('.economy-card strong').allTextContents(), ['—', '—', '—', '—']);
     assert.equal(await page.locator('.economy-card:enabled').count(), 0);
   }, { scenario, ready: false });

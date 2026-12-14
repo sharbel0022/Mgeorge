@@ -27,7 +27,7 @@ export {createNodeCompanyBankSyncRuntime,registerCompanyBankSyncRuntime,nodeComp
 import { isConfigured, configStatus, consentApplicationFingerprint, assertApplicationReady, validateAuthorizationUrl, bankingRequest, findSwedbank, startConsentBody, fetchBookedTransactions } from '../packages/bank/index.js';
 import {ConsentError,consentDiagnostic,configureBankCompanyContext,bankCompanyContext,requestedBankConsent,consentMetadata,assertConsentContext,validatedLiveAccountDetails,companyAccountGrant,assertCorporateAccountAccess,publicConsent,validateCallbackParameters,validateEnableConsent} from '../packages/bank/index.js';
 import {bankSyncCoverage,planBankSync,completeBankSync} from '../packages/bank/index.js';
-import { gmailAccount, withGmailAccount, isGmailConfigured, gmailAuthorizationUrl, exchangeGmailCode, gmailProfile, fetchGmailInvoiceDocuments, revokeGmailTokens } from '../packages/gmail/index.js';
+import { gmailAccount, withGmailAccount, gmailConfigurationIssue, isGmailConfigured, gmailAuthorizationUrl, exchangeGmailCode, gmailProfile, fetchGmailInvoiceDocuments, revokeGmailTokens } from '../packages/gmail/index.js';
 import {analyzeDocument,approveDocument} from '../packages/invoices/index.js';
 import {runDocumentProcess,stopDocumentProcesses} from '../packages/ocr/index.js';
 import {invoiceAiConfigurationStatus,invoiceAiPolicy} from '../packages/ai/index.js';
@@ -41,6 +41,10 @@ import {buildPaymentOverview,invoiceAnalysis} from '../packages/payments/index.j
 import {bankSpecificationCandidates,confirmBankSpecificationLink,revokeBankSpecificationLink,bankSpecificationPresentation,bankApiOriginal} from '../packages/bankgiro/index.js';
 
 function assertLegacyBankRuntime(){if(isCompanyBankSyncDatabase(db))throw Object.assign(bad(409,'Företagets bankhämtning och avstämning kräver den registrerade företagsanslutningen.'),{code:'company_sync_required'});}
+function allocationIssue(transaction){
+  if(!transaction?.original_verified)return 'Ett bevarat och verifierbart bankoriginal krävs före en ny fakturaallokering.';
+  return transaction.account_consent_issue||'';
+}
 function reconcileAndPrepare(){assertLegacyBankRuntime();const suggestions=runReconciliation(db);prepareMessages(db);return suggestions;}
 
 function config(){
@@ -152,6 +156,12 @@ function checkOrigin(req){
   if(!String(req.headers['content-type']||'').startsWith('application/json'))throw bad(415,'Content-Type måste vara application/json');
 }
 function serveStatic(req,res,path){
+  if(path==='/mg-ui.js'||path==='/premium.css'){
+    const css=path==='/premium.css';
+    const file=new URL(css?'../sites/styles/premium.css':'../sites/public/mg-ui.js',import.meta.url);
+    res.writeHead(200,{...baseHeaders,'Content-Type':(css?'text/css':'text/javascript')+'; charset=utf-8'});
+    return res.end(readFileSync(file));
+  }
   const companyModules={'/company-client.js':'company-client.js','/company-contract.js':'company-contract.js','/invoice-reference-policy.js':'invoice-reference-policy.js'};
   if(Object.hasOwn(companyModules,path)){const contents=readFileSync(new URL('../sites/lib/'+companyModules[path],import.meta.url));res.writeHead(200,{...baseHeaders,'Content-Type':'text/javascript; charset=utf-8'});return res.end(contents);}
   const legalPages={'/integritetspolicy':'integritetspolicy.html','/integritetspolicy/':'integritetspolicy.html','/integritetspolicy.html':'integritetspolicy.html','/anvandarvillkor':'anvandarvillkor.html','/anvandarvillkor/':'anvandarvillkor.html','/anvandarvillkor.html':'anvandarvillkor.html'};
@@ -241,10 +251,15 @@ const gmailReconnectStatuses=new Set(['renewal_required','access_denied','missin
 function gmailStatus(){
   const connection=db.prepare('SELECT id,email,status,last_synced,last_error FROM gmail_connections ORDER BY created_at DESC LIMIT 1').get();
   const credentials=connection&&db.prepare('SELECT encrypted_tokens FROM gmail_connections WHERE id=?').get(connection.id);
-  const send_enabled=!!credentials&&hasGmailSendScope(decryptObject(credentials.encrypted_tokens));
+  let send_enabled=false,storageReady=true;
+  try{send_enabled=!!credentials&&hasGmailSendScope(decryptObject(credentials.encrypted_tokens));}
+  catch{storageReady=false;}
+  const configurationIssue=gmailConfigurationIssue();
+  const configured=!configurationIssue&&storageReady;
+  const activation={message:!storageReady?'Gmail kan inte läsa sparat medgivande. Kontrollera den befintliga krypteringsnyckeln.':configurationIssue};
   const interval=getSettings(db).gmail_sync_interval_minutes,job=integrationJobs.state('gmail'),lastAttempt=Math.max(connection?.last_synced?utcTimestamp(connection.last_synced):0,job?.last_attempt||0);
   const imports=db.prepare("SELECT COALESCE(SUM(found),0) AS messages,COALESCE(SUM(imported),0) AS documents,COALESCE(SUM(duplicate),0) AS duplicates FROM import_jobs WHERE source='gmail'").get();
-  return {configured:isGmailConfigured(),send_enabled,email:gmailAccount(),status:connection?.status||'not_connected',last_synced:connection?.last_synced||'',next_sync:connection&&!gmailReconnectStatuses.has(connection.status)&&connection.status!=='blocked'&&interval&&(!job||job.failures<3)?new Date(Math.max(Date.now(),lastAttempt+interval*60000,job?.next_attempt||0)).toISOString():null,syncing:integrationJobs.running('gmail'),job:integrationJobs.summary().find(j=>j.name==='gmail')||null,counts:imports,connection};
+  return {configured,storageReady,activation,local:!check.secure,automaticEnabled:!!interval,send_enabled,email:gmailAccount(),status:connection?.status||'not_connected',last_synced:connection?.last_synced||'',next_sync:configured&&connection&&!gmailReconnectStatuses.has(connection.status)&&connection.status!=='blocked'&&interval&&(!job||job.failures<3)?new Date(Math.max(Date.now(),lastAttempt+interval*60000,job?.next_attempt||0)).toISOString():null,syncing:integrationJobs.running('gmail'),job:integrationJobs.summary().find(j=>j.name==='gmail')||null,counts:imports,connection};
 }
 const bankLeases=companyRuntime.service('bankLeases');
 const bankPostprocessWarning='Bankhändelserna är sparade. Efterkontrollen behöver köras igen via betalningskontrollen.';
@@ -796,7 +811,9 @@ async function companyRoute(req,res,url,path){
     }catch(e){db.exec('ROLLBACK');throw e;}
   }
   if(path==='/api/bank-transactions'&&req.method==='GET'){
-    const suggestions=matchingSuggestions(db);return json(res,200,{items:listTransactions(db).map(t=>({...t,specification_link:bankSpecificationPresentation(db,t.id,req.principal),status:t.status==='unmatched'&&suggestions.some(s=>s.transaction_id===t.id)?'suggested':t.status}))});
+    const transactions=listTransactions(db);
+    const suggested=new Set(matchingSuggestions(db,{transactions}).map(s=>s.transaction_id));
+    return json(res,200,{items:transactions.map(t=>({...t,specification_link:bankSpecificationPresentation(db,t.id,req.principal),status:t.status==='unmatched'&&suggested.has(t.id)?'suggested':t.status}))});
   }
   if(path==='/api/bank-specifications'&&req.method==='GET')return json(res,200,bankSpecificationCandidates(db,requiredString(url.searchParams.get('transaction_id'),'Bankhändelse'),req.principal));
   if(path==='/api/bank-specification-links'&&req.method==='POST')return json(res,200,confirmBankSpecificationLink(db,await readBody(req),req.principal,()=>assertSessionStillAuthorized(req)));
@@ -816,9 +833,12 @@ async function companyRoute(req,res,url,path){
     audit(db,b.excluded?'transaction_excluded':'transaction_restored',{id:b.id,reason:optionalString(b.reason,500)});return json(res,200,{updated:true});
   }
   if(path==='/api/suggestions'&&req.method==='GET'){
-    const customers=new Set(listInvoices(db).filter(i=>i.direction==='customer'&&i.kind!=='credit').map(i=>i.id));
-    const items=analyzeReconciliation(reconciliationData(db)).filter(s=>s.invoice_id&&s.amount_cents>0).map(s=>({...s,confidence:s.safe?'high':'medium'}));
-    return json(res,200,{items:[...items,...matchingSuggestions(db).filter(s=>!customers.has(s.invoice_id))]});
+    const evidence=reconciliationData(db,{owner:req.principal});
+    const customers=new Set(evidence.invoices.filter(i=>i.direction==='customer'&&i.kind!=='credit').map(i=>i.id));
+    const items=analyzeReconciliation(evidence).filter(s=>s.invoice_id&&s.amount_cents>0).map(s=>({...s,confidence:s.safe?'high':'medium'}));
+    const allocation_issues=Object.fromEntries(evidence.transactions.filter(t=>!t.original_verified||t.account_consent_issue)
+      .map(t=>[t.id,allocationIssue(t)]));
+    return json(res,200,{items:[...items,...matchingSuggestions(db,evidence).filter(s=>!customers.has(s.invoice_id))],allocation_issues});
   }
   if(path==='/api/reconciliation'&&req.method==='POST')return json(res,200,{items:reconcileAndPrepare()});
   if(path==='/api/customer-messages'&&req.method==='GET')return json(res,200,{items:listMessages(db)});
@@ -920,8 +940,8 @@ async function companyRoute(req,res,url,path){
     try{
       assertSessionStillAuthorized(req);
       const transaction=reconciliationData(db,{owner:req.principal}).transactions.find(t=>t.id===transactionId);
-      if(!transaction?.original_verified)throw bad(409,'Ett bevarat och verifierbart bankoriginal krävs före en ny fakturaallokering.');
-      if(transaction.account_consent_issue)throw bad(409,transaction.account_consent_issue);
+      const issue=allocationIssue(transaction);
+      if(issue)throw bad(409,issue);
       allocate(db,invoiceId,transactionId,Number(b.amount_cents),{transactionOpen:true});db.exec('COMMIT');
     }catch(e){db.exec('ROLLBACK');if(e.status)throw e;throw bad(400,/UNIQUE/.test(e.message)?'Den här matchningen finns redan':e.message);}
     return json(res,201,{ok:true});
@@ -951,20 +971,26 @@ async function companyRoute(req,res,url,path){
       else if(status==='pending'&&!liveSession.get(flow.session_hash,observedAt)){status='session_lost';reason='SESSION_ENDED';}
       return {id:flow.flow_id||null,companyId:company.companyId,status,reason,expiresAt:new Date(flow.expires_at).toISOString(),connectionId:flow.connection_id||null};
     });
-    return json(res,200,{configured:activation.configured,activation,environment:activation.environment,company:{id:company.companyId,canManageBank:['owner','admin'].includes(company.role),membershipMode:companyRuntime.current()?'company':'legacy_workspace'},consentFlow:flows[0]??null,consentFlows:flows,connections:connections.map(x=>{
+    // Startup validates the key format. A retained grant must also open with that key.
+    let storageReady=true;
+    const visible=connections.map(x=>{
       let accounts=[],sync_coverage=null,status=x.status==='revocation_pending'?x.status:!Number.isFinite(Date.parse(x.valid_until))||Date.parse(x.valid_until)<=Date.now()?'renewal_required':x.status;
       let consent;
       try{
         consent=publicConsent(x,req.principal);
-        const saved=decryptObject(x.accounts_json),selected=saved.find(a=>a.uid===x.selected_account_uid);
+        let saved,session;
+        try{saved=decryptObject(x.accounts_json);session=decryptObject(x.encrypted_session);}
+        catch(error){storageReady=false;throw error;}
+        const selected=saved.find(a=>a.uid===x.selected_account_uid);
         const allowed=consent.mode==='legacy'?saved:saved.filter(a=>consent.corporateAuthorization.status==='verified'&&consent.corporateAuthorization.accountUids.includes(a.uid));
         accounts=allowed.filter(a=>a.currency==='SEK').map(a=>({uid:a.uid,name:a.name,currency:a.currency,account_hint:maskAccount(a.account_id?.iban||a.account_id?.other?.identification)}));
-        if(selected)sync_coverage=bankSyncCoverage(decryptObject(x.encrypted_session),stableAccountIdentity(selected,x.bank_name),x.last_synced);
+        if(selected)sync_coverage=bankSyncCoverage(session,stableAccountIdentity(selected,x.bank_name),x.last_synced);
         if(!['renewal_required','revocation_pending'].includes(status)&&consent.mode==='company'&&consent.corporateAuthorization.status!=='verified')status='corporate_authorization_required';
         else if(status==='corporate_authorization_required')status='pending_account';
       }catch{status='error';}
       return {id:x.id,bank_name:x.bank_name,valid_until:x.valid_until,last_synced:x.last_synced,selected_account_uid:x.selected_account_uid,last_error:x.last_error,retry_after:x.retry_after,status,accounts,sync_coverage,consent};
-    })});
+    });
+    return json(res,200,{configured:activation.configured,storageReady,local:!check.secure,automaticEnabled:!!getSettings(db).sync_interval_minutes,activation,environment:activation.environment,company:{id:company.companyId,canManageBank:['owner','admin'].includes(company.role),membershipMode:companyRuntime.current()?'company':'legacy_workspace'},consentFlow:flows[0]??null,consentFlows:flows,connections:visible});
   }
   if(path==='/api/bank/connect'&&req.method==='POST'){
     const b=await readBody(req),{context:company,requiredScopes}=requestedBankConsent(req.principal,b),activation=configStatus();
@@ -1124,7 +1150,8 @@ async function companyRoute(req,res,url,path){
   if(path==='/api/gmail/connect'&&req.method==='POST'){
     const options=await readBody(req);
     if(integrationJobs.running('gmail'))throw bad(409,'Vänta tills Gmail-hämtningen har avslutats');
-    if(!isGmailConfigured())throw bad(409,'En administratör behöver först aktivera Google OAuth i serverns inställningar');
+    const setup=gmailStatus();
+    if(!setup.configured)throw bad(409,setup.activation.message);
     const state=token();db.prepare('DELETE FROM gmail_states WHERE expires_at<=? OR (session_hash=? AND consumed=0)').run(Date.now(),sessionHash(req));db.prepare('INSERT INTO gmail_states(state_hash,expires_at,session_hash,company_context_json) VALUES(?,?,?,?)').run(digest(state),Date.now()+15*60000,sessionHash(req),oauthCompanyPin(req));
     db.prepare('UPDATE gmail_states SET request_send=? WHERE state_hash=?').run(options.send===true?1:0,digest(state));
     return json(res,200,{url:gmailAuthorizationUrl(state,check.origin,{send:options.send===true})});

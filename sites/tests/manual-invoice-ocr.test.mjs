@@ -6,6 +6,34 @@ import {emptyState,applyCommand,invoiceReferenceDecision,balance} from '../lib/d
 import {packet,digest,bankgiroText} from '../../test/helpers/ocr-bankgiro-cases.mjs';
 const imports=await loadInvoiceImports();
 
+test('previews retain exact tax, net and organization without granting review',async()=>{
+  const file=new File([layoutInvoiceText],'synthetic.txt',{type:'text/plain'});
+  for(const proposal of [imports.extractInvoiceText(layoutInvoiceText),(await imports.readInvoiceFile(file,'qa@example.invalid')).fields]){
+    assert.equal(proposal.organizationNumber,'5560160680');
+    assert.equal(proposal.vat,'750.00');
+    assert.equal(proposal.net,'3000.00');
+    assert.equal(proposal.reviewed,false);
+  }
+});
+
+test('manual proposals withhold inconsistent, foreign or incomplete tax breakdowns',()=>{
+  for(const text of [layoutInvoiceText.replace('750,00 kr','751,00 kr'),layoutInvoiceText.replace('SEK','EUR'),layoutInvoiceText.replace('Moms: 750,00 kr','')]){
+    const fields=imports.extractInvoiceText(text);
+    assert.equal(fields.vat,null);
+    assert.equal(fields.net,null);
+    assert.equal(fields.reviewed,false);
+  }
+});
+
+for(const component of ['vat','net'])test('cannot save '+component+' above gross when the other component is unknown',()=>{
+  const state=emptyState();
+  const invoice={direction:'payable',party:'Synthetic AB',number:'0042',issued:'2026-10-24',total:10001,reviewed:true,[component]:10002};
+  assert.throws(()=>applyCommand(state,{type:'invoice.save',invoice}),/Netto och moms/);
+  assert.equal(state.invoices.length,0);
+  const valid=applyCommand(state,{type:'invoice.save',invoice:{...invoice,[component]:10001}}).state;
+  assert.equal(valid.invoices[0][component],10001);
+});
+
 test('reinterpreting pasted text cannot replace the first retained original reference observation',()=>{
   const source='Fakturanummer: 0599\nBetalningsreferens: 0600';
   const first=imports.extractInvoiceText(source),edited=imports.extractInvoiceText(source.replace('0600','0599'),first.referenceOriginal);

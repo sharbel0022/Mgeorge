@@ -1,15 +1,22 @@
 import {reconstructPdfText,pdfPageNeedsOpticalText} from './pdf-text.js';
 import {ocrInputHash,collectOcrBankgiroPage,bindOcrBankgiroEvidence} from './ocr-bankgiro-evidence.js';
-import {reconstructOcrLayout} from './ocr-layout.js';
+import {recognizeInvoicePage,reconstructOcrLayout} from './ocr-layout.js';
+import {preprocessCanvasForOcr} from './ocr-preprocess.js';
 // Only same-origin language/core assets are loaded. Invoice bytes remain in the browser.
 export async function imageText(image:Blob|HTMLCanvasElement){
   const {createWorker,PSM}=await import('tesseract.js');
-  const worker=await createWorker('swe',1,{workerPath:'/ocr/worker.min.js',corePath:'/ocr',langPath:'/ocr',cacheMethod:'none',logger:()=>{}});
+  const worker=await createWorker(['swe','eng'],1,{workerPath:'/ocr/worker.min.js',corePath:'/ocr',langPath:'/ocr',cacheMethod:'none',logger:()=>{}});
   try{
-    await worker.setParameters({tessedit_pageseg_mode:PSM.AUTO});
-    const input=image instanceof HTMLCanvasElement?image.toDataURL('image/png'):image;
-    const bytes=typeof input==='string'?Uint8Array.from(atob(input.slice(input.indexOf(',')+1)),char=>char.charCodeAt(0)):new Uint8Array(await input.arrayBuffer());
-    const inputSha256=ocrInputHash(bytes),{data}=await worker.recognize(input,{},{text:true,blocks:true});
+    await worker.setParameters({tessedit_pageseg_mode:PSM.AUTO,user_defined_dpi:'300'});
+    const rawInput=image instanceof HTMLCanvasElement?image.toDataURL('image/png'):image;
+    const bytes=typeof rawInput==='string'?Uint8Array.from(atob(rawInput.slice(rawInput.indexOf(',')+1)),char=>char.charCodeAt(0)):new Uint8Array(await rawInput.arrayBuffer());
+    const inputSha256=ocrInputHash(bytes);
+    let recognitionInput:string|Blob=rawInput;
+    if(image instanceof HTMLCanvasElement&&typeof image.getContext==='function'&&typeof document!=='undefined'&&typeof document.createElement==='function'){
+      const prepared=preprocessCanvasForOcr(image,(width:number,height:number)=>{const c=document.createElement('canvas');c.width=width;c.height=height;return c;});
+      recognitionInput=prepared.canvas.toDataURL('image/png');
+    }
+    const data=await recognizeInvoicePage(worker,recognitionInput);
     const layout=reconstructOcrLayout(data.text,data.blocks),pageEvidence=collectOcrBankgiroPage(layout.text,layout.blocks,1);
     return {text:layout.text,ocr:true,confidence:data.confidence,inputSha256,pageEvidence,ocrEvidence:bindOcrBankgiroEvidence(inputSha256,layout.text,[pageEvidence])};
   }finally{await worker.terminate();}

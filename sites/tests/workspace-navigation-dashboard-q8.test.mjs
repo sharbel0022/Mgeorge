@@ -9,7 +9,7 @@ const elements=node=>!node||typeof node!=='object'?[]:Array.isArray(node)?node.f
 const text=node=>node==null||typeof node==='boolean'?'':Array.isArray(node)?node.map(text).join(' '):typeof node==='object'?text(node.props?.children):String(node);
 const flush=async()=>{for(let n=0;n<8;n++)await new Promise(resolve=>setImmediate(resolve));};
 function compiled(path,imports){
- if(path==='../app/dashboard.tsx')imports={...imports,'@/components/list-pagination':compiled('../components/list-pagination.tsx',{react:import.meta.resolve('react')})};
+ if(path==='../app/dashboard.tsx')imports={...imports,'@/lib/economy-summary.js':new URL('../lib/economy-summary.js',import.meta.url).href,'@/components/list-pagination':compiled('../components/list-pagination.tsx',{react:import.meta.resolve('react')})};
  let source=readFileSync(new URL(path,import.meta.url),'utf8');if(path==='../app/dashboard.tsx')source+='\nexport {SettingsView};';
  let code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX}}).outputText;
  for(const [name,url]of Object.entries({'react/jsx-runtime':import.meta.resolve('react/jsx-runtime'),'lucide-react':import.meta.resolve('lucide-react'),'@/lib/workspace-search.js':file('../lib/workspace-search.js'),...imports}))for(const q of ['"',"'"])code=code.replaceAll(q+name+q,JSON.stringify(url));
@@ -30,6 +30,7 @@ async function fixture(t,{settingsOnly=false,messagesOnly=false,realControl=fals
  const previousWindow=globalThis.window,previousDocument=globalThis.document;globalThis.window=browser;globalThis.document=Object.assign(new EventTarget(),{activeElement:null});
  const inert=data('export default function View(){return null;}');
  const aliases=Object.fromEntries(['economy-overview','payment-history','payment-verification','reconciliation-proposal','admin-ai-status','gmail-summary','invoice-evidence','customer-messages','gmail-workspace','bank-connection','bankgiro-link-review','manual-multiple-allocation'].map(name=>['@/components/'+name,inert]));
+ aliases['@/components/company-workspace']=data('export const useCompanyWorkspace=()=>({canWrite:true,canManageIntegrations:true});');
  const noCalls=names=>data(names.map(name=>`export function ${name}(){throw Error('Unexpected unrelated ${name} call');}`).join('\n'));
  const location=file('../lib/workspace-location.ts'),navigation=compiled('../components/workspace-navigation.tsx',{'react':import.meta.resolve('react'),'@/lib/workspace-location':location});
  const hook=compiled('../components/use-workspace-navigation.ts',{react,'@/lib/workspace-location':location,'@/lib/workspace-drafts':file('../lib/workspace-drafts.ts')});
@@ -43,7 +44,7 @@ async function fixture(t,{settingsOnly=false,messagesOnly=false,realControl=fals
   '@/lib/reconciliation':noCalls(['analyze']),'@/lib/bankgiro-parser.js':noCalls(['parseSpecificationBytes']),
   '@/lib/imports':noCalls(['parseCSV','guessMapping','mapCSV','parseCAMT','sha256','readInvoiceFile','extractInvoiceText','downloadFile','csvCell']),
  }));
- const messages=messagesOnly?await import(compiled('../components/customer-messages.tsx',{react,'@/lib/domain':file('../lib/domain.ts'),'@/lib/payment-presentation':compiled('../lib/payment-presentation.ts',{'./domain':file('../lib/domain.ts'),'./reconciliation-engine.js':file('../lib/reconciliation-engine.js'),'./payment-references.js':file('../lib/payment-references.js')})})):null;
+ const messages=messagesOnly?await import(compiled('../components/customer-messages.tsx',{react,'@/components/company-workspace':data('export const useCompanyWorkspace=()=>({canWrite:true,canManageIntegrations:true});'),'@/lib/domain':file('../lib/domain.ts'),'@/lib/payment-presentation':compiled('../lib/payment-presentation.ts',{'./domain':file('../lib/domain.ts'),'./reconciliation-engine.js':file('../lib/reconciliation-engine.js'),'./payment-references.js':file('../lib/payment-references.js')})})):null;
  const original=emptyState();original.company={...original.company,name:'Original synthetic company'};
  const saved=structuredClone(original);saved.company.name='Saved synthetic company';
  f.original=original;f.saved=saved;

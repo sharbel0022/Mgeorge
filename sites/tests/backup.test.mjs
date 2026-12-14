@@ -122,3 +122,20 @@ test('backup renewal checks the database clock after waiting for a write lock',a
  const db={...f.db,prepare(text){const statement=original(text);if(text.startsWith('UPDATE backup_runs SET lease_until=')){const run=statement.run;statement.run=async()=>{if(!expired){expired=true;f.sql.prepare("UPDATE backup_runs SET lease_until='2000-01-01'").run();}return run.call(statement);};}return statement;}};
  const result=await backupStep(db,f.bucket,owner,key,date);assert.equal(result.error,'backup_lease_lost');assert.equal(result.status,'failed');assert.equal(f.stats().puts,0);
 });
+
+test('larger bounded backup steps finish large sets within a day without overwriting the previous verified restore point',async t=>{
+ const f=fixture(t,30);
+ // Complete day 1 restore point in bounded 25-file steps.
+ let r=await backupStep(f.db,f.bucket,owner,key,date,25);assert.equal(r.status,'running');assert.equal(r.copied,25);
+ r=await backupStep(f.db,f.bucket,owner,key,date,25);assert.equal(r.status,'verifying');assert.equal(r.copied,30);
+ r=await backupStep(f.db,f.bucket,owner,key,date,25);assert.equal(r.status,'verifying');assert.equal(r.verified_files,25);
+ r=await backupStep(f.db,f.bucket,owner,key,date,25);assert.equal(r.status,'complete');assert.equal(r.verified_files,30);
+ const verifiedDay1=r.id;
+ // Day 2 starts with a tight byte budget and pauses mid-copy: last_verified MUST still point to verifiedDay1.
+ const day2=new Date('2026-10-29T20:00:00Z');
+ const partial=await backupStep(f.db,f.bucket,owner,key,day2,50,{maxStepBytes:40});
+ assert.equal(partial.status,'running');assert.ok(partial.copied>=1&&partial.copied<30);
+ const status=await backupStatus(f.db,owner);
+ assert.equal(status.latest.id,partial.id);assert.equal(status.latest.status,'running');
+ assert.equal(status.last_verified.id,verifiedDay1);assert.equal(status.last_verified.status,'complete');
+});

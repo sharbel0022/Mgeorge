@@ -5,20 +5,31 @@ import {digest} from './security.js';
 
 const failure=(message,status=409)=>Object.assign(new Error(message),{status});
 const identity=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+const legalFormRoot=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/\b(?:aktiebolag(?:et)?|ab|handelsbolag|hb|kommanditbolag|kb)\b/gu,'').replace(/[^\p{L}\p{N}]/gu,'');
 const invoiceNumber=s=>String(s||'').normalize('NFKC').trim().toUpperCase();
 const intactOriginal=doc=>!!doc?.content&&/^[a-f0-9]{64}$/.test(doc.fingerprint||'')&&digest(doc.content)===doc.fingerprint;
-function automaticRegistrationIssues(db,v){
-  const issues=[],candidates=v.organization_number?db.prepare('SELECT * FROM invoices WHERE direction=? AND organization_number=? AND party=?').all(v.direction,v.organization_number,v.party):[];
-  const trusted=[];
+/** Reuse only previously human-approved counterparties verified by exact organization number. Never guesses by similar name alone. */
+export function lookupVerifiedCounterparty(db,v){
+  const org=String(v.organization_number||'').replace(/[- ]/g,'');
+  if(!/^\d{10}$/.test(org)||!['customer','supplier'].includes(v.direction))return {trusted:[],exactOrgMatches:[]};
+  const candidates=db.prepare('SELECT * FROM invoices WHERE direction=? AND organization_number=?').all(v.direction,org);
+  if(!candidates.length)return {trusted:[],exactOrgMatches:[]};
+  const exactOrgMatches=[],trusted=[];
   // Presence in the invoice table alone is not a verification. Reuse only a
   // human-approved identity/account whose original and approved values remain.
-  for(const row of candidates.length?db.prepare("SELECT details FROM audit_events WHERE action='invoice_review_approved' ORDER BY rowid DESC").all():[]){
+  for(const row of db.prepare("SELECT details FROM audit_events WHERE action='invoice_review_approved' ORDER BY rowid DESC").all()){
     let review;try{review=JSON.parse(row.details);}catch{continue;}
     const i=candidates.find(candidate=>candidate.id===review.invoice_id),approved=review.values;
     if(!i||!approved||['direction','party','bankgiro','currency'].some(key=>String(approved[key]||'').trim()!==String(i[key]||''))||identity(approved.organization_number)!==identity(i.organization_number))continue;
     const original=db.prepare("SELECT content,fingerprint FROM documents WHERE id=? AND invoice_id=? AND status='registered'").get(review.id,i.id);
-    if(intactOriginal(original))trusted.push(i);
+    if(!intactOriginal(original))continue;
+    exactOrgMatches.push(i);
+    if(v.party&&(identity(i.party)===identity(v.party)||legalFormRoot(i.party)&&legalFormRoot(i.party)===legalFormRoot(v.party)))trusted.push(i);
   }
+  return {trusted,exactOrgMatches};
+}
+function automaticRegistrationIssues(db,v){
+  const issues=[],{trusted}=lookupVerifiedCounterparty(db,v);
   if(!trusted.length)issues.push('Ny eller okänd motpart behöver granskas.');
   else if(!v.bankgiro||new Set(trusted.map(i=>i.bankgiro)).size!==1||trusted.some(i=>i.bankgiro!==v.bankgiro||i.currency!==v.currency))issues.push('Bankgiro eller valuta avviker från den verifierade motparten. Kontrollera betalningskontot.');
   if(v.vat_cents==null||v.net_cents==null)issues.push('Moms och nettobelopp behöver kontrolleras före automatisk registrering.');
@@ -51,6 +62,21 @@ export async function analyzeDocument(db,id,{extract=extractInvoice,authorize=()
   if(duplicates.length){extraction.level='yellow';extraction.issues.push('Fakturan verkar redan registrerad. Kontrollera och komplettera originalposten.');}
   const registrationIssues=automaticRegistrationIssues(db,v);
   if(registrationIssues.length){extraction.level=extraction.level==='red'?'red':'yellow';extraction.issues.push(...registrationIssues);}
+  const verifiedLookup=lookupVerifiedCounterparty(db,v);
+  if(verifiedLookup.exactOrgMatches.length){
+    const distinctParties=[...new Set(verifiedLookup.exactOrgMatches.map(i=>i.party))];
+    const distinctBg=[...new Set(verifiedLookup.exactOrgMatches.map(i=>i.bankgiro).filter(Boolean))];
+    if(distinctParties.length===1){
+      extraction.verified_counterparty={
+        matched:verifiedLookup.trusted.length>0,
+        match_basis:verifiedLookup.trusted.length>0?'exact_verified_org_and_party':'exact_verified_organization_number',
+        party:distinctParties[0],
+        organization_number:verifiedLookup.exactOrgMatches[0].organization_number,
+        bankgiro:distinctBg.length===1?distinctBg[0]:null,
+        bankgiro_matches:distinctBg.length===1&&!!v.bankgiro&&distinctBg[0]===v.bankgiro,
+      };
+    }
+  }
   const reference=invoiceReferenceProjection(v,invoiceReferenceContext(db),[invoiceReferenceOriginal(extraction)]);
   extraction.referencePolicy=reference.referencePolicy;extraction.intendedPaymentReference=reference.intendedPaymentReference;
   if(reference.referencePolicy.applies&&reference.referencePolicy.status==='BLOCKED'){

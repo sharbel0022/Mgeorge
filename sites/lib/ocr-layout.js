@@ -7,12 +7,28 @@ const spaced=value=>String(value).replace(/[ \t]+/g,' ').trim();
 const normalized=value=>String(value).normalize('NFKC').replace(/[ \t]+/g,' ').trim();
 // These recipient aliases need their printed colon when joined inline.
 // Separate colonless headings keep the party parser's existing next-line form.
-const labelSource='(?:faktura[ \\t]*(?:nummer|nr|no)|invoice[ \\t]*(?:number|no)|fakturadatum|faktureringsdatum|invoice[ \\t]+date|issue[ \\t]+date|förfallo(?:datum|dag)|förfaller|betalas[ \\t]+senast|oss[ \\t]+tillhanda[ \\t]+senast|due[ \\t]+date|leverantör|utställare|säljare|supplier|seller|kund|customer|(?:fakturamottagare|bill[ \\t]+to)(?=[ \\t]*:)|faktureras[ \\t]+till|organisations(?:nummer|nr)|org[ .]*(?:nr|nummer)|organi[sz]ation[ \\t]+number|bankgirokonto|bankgiro|bg|plusgiro|postgiro|iban|bic|swift|ocr(?:[ \\t-]?(?:nummer|nr|referens))?|betalningsreferens|payment[ \\t]+reference|netto|net[ \\t]+amount|belopp[ \\t]+före[ \\t]+moms|(?:belopp|summa)[ \\t]+exkl(?:usive)?[ .]*moms|summa[ \\t]+moms|moms(?:belopp)?|total[ \\t]+moms|vat|att[ \\t]+betala|summa[ \\t]+att[ \\t]+betala|totalbelopp|totalsumma|fakturabelopp|amount[ \\t]+due|valuta|currency)';
+const labelSource='(?:(?:kredit)?faktura[ \\t]*(?:nummer|nr|no)|fakt\\.?[ \\t]*nr|invoice[ \\t]*(?:number|no|id|#)|credit[ \\t]*(?:note|invoice)[ \\t]*(?:number|no|#)|inv\\.?[ \\t]*(?:no|#)|fakturadatum|faktureringsdatum|fakt\\.?[ \\t]*datum|utskriftsdatum|invoice[ \\t]+date|issue[ \\t]+date|date[ \\t]+of[ \\t]+issue|billing[ \\t]+date|f[öo]rfallo(?:datum|dag)|f[öo]rfallod\\.?|f[öo]rfaller|betalas[ \\t]+senast|oss[ \\t]+tillhanda[ \\t]+senast|due[ \\t]+date|payment[ \\t]+due(?:[ \\t]+date)?|due[ \\t]+on|leverant[öo]r|utställare|säljare|supplier|seller|kund|customer|(?:fakturamottagare|bill[ \\t]+to)(?=[ \\t]*:)|faktureras[ \\t]+till|organisations(?:nummer|nr)|org[ .]*(?:nr|nummer)|organi[sz]ation[ \\t]+number|bankgirokonto|bankgiro|bg|plusgiro|postgiro|iban|bic|swift|ocr(?:[ \\t-]?(?:nummer|nr|referens))?|betalningsreferens|payment[ \\t]+reference|netto(?:belopp|summa)?|summa[ \\t]+netto|delsumma(?![ \\t]+inkl(?:usive|\\.?)[ \\t]+moms)|sub[- ]?total|net[ \\t]+(?:amount|total)|belopp[ \\t]+före[ \\t]+moms|(?:belopp|summa|totalt?)[ \\t]+exkl(?:usive)?[ .]*moms|(?:total|amount)[ \\t]+excl(?:uding|\\.?)[ \\t]+vat|(?:summa[ \\t]+moms|varav[ \\t]+moms|moms(?:belopp)?|total[ \\t]+moms|(?:total[ \\t]+)?vat(?:[ \\t]+amount)?)(?:[ \\t]+\\(?\\d{1,2}(?:[.,]\\d{1,2})?[ \\t]*%\\)?)?|(?:summa[ \\t]+|totalt[ \\t]+|belopp[ \\t]+)?att[ \\t]+betala|(?:belopp|summa|totalt?)[ \\t]+inkl(?:usive)?[ .]*moms|(?:total|amount)[ \\t]+incl(?:uding|\\.?)[ \\t]+vat|totalbelopp|totalsumma|fakturabelopp|amount[ \\t]+due|total[ \\t]+due|balance[ \\t]+due|payable[ \\t]+amount|grand[ \\t]+total|invoice[ \\t]+total|valuta|currency)';
 const standalone=new RegExp('^'+labelSource+'[ \\t]*[:.#]?$','iu');
 const complete=new RegExp('^'+labelSource+'[ \\t]*[:.#][ \\t]*\\S','iu');
 // Unknown explicit headings may block ownership, but never create a new
 // supported field or authorize a reconstruction of their own.
 const explicitStandalone=text=>/^(?=[^:]*\p{L})[^:\r\n]+:$/u.test(text);
+const headings=text=>text.split(/\r?\n/).filter(line=>complete.test(line.trim())||standalone.test(line.trim())).length;
+const hasLabel=new RegExp('(?:^|\\s)'+labelSource+'(?=[:.#\\s]|$)','iu');
+
+// AUTO sometimes reads a half-turned page as unrelated words. Retry once
+// only on a weak, unlabelled observation. Never splice words or evidence
+// from different passes, or discard an already identified field.
+export async function recognizeInvoicePage(worker,input){
+  const output={text:true,blocks:true};
+  const {data:first}=await worker.recognize(input,{},output);
+  const text=first.text;
+  if(!Number.isFinite(first.confidence)||first.confidence<0||first.confidence>=50||typeof text!=='string'||text.length>MAX_TEXT||
+     text.trim().length<30||hasLabel.test(text))return first;
+  const {data:turned}=await worker.recognize(input,{rotateRadians:Math.PI},output);
+  return Number.isFinite(turned.confidence)&&turned.confidence>=80&&turned.confidence<=100&&typeof turned.text==='string'&&
+    turned.text.length<=MAX_TEXT&&headings(turned.text)>=3?turned:first;
+}
 const tableHeader=text=>isInvoiceTableHeader(text)||/\b(?:benämning|beskrivning|description|artikelbeskrivning)\b/iu.test(text)&&/\b(?:antal|quantity|qty)\b/iu.test(text);
 const validBox=box=>object(box)&&['x0','y0','x1','y1'].every(key=>Number.isFinite(box[key])&&box[key]>=0&&box[key]<=12_000_000)&&box.x1>box.x0&&box.y1>box.y0;
 const union=words=>({x0:Math.min(...words.map(w=>w.bbox.x0)),y0:Math.min(...words.map(w=>w.bbox.y0)),x1:Math.max(...words.map(w=>w.bbox.x1)),y1:Math.max(...words.map(w=>w.bbox.y1))});
@@ -146,50 +162,105 @@ export function reconstructOcrLayout(text,blocks){
     // by one street row, one Swedish postcode row and a labelled organization
     // in the same short, unobstructed column. Unlabelled letterheads, prose,
     // footers, other entities and detached identifiers cannot create a role.
-    const partyHeading=/^(?:leverantör|utställare|säljare|supplier|seller|kund|customer|faktureras till)\s*:?$/iu;
+    const partyHeading=/^(?:leverant[öo]r|utställare|säljare|supplier|seller|kund|customer|faktureras till)\s*:?$/iu;
+    const partyComplete=/^(?:(?:leverant[öo]r|utställare|säljare|supplier|seller|faktureras[ \t]+till)[ \t]*:?[ \t]+|(?:kund|customer|fakturamottagare|bill[ \t]+to)[ \t]*:[ \t]*)\S/iu;
     const orgHeading=/^(?:org(?:anisations)?\.?\s*(?:nr|nummer)|org\.?\s*number|organi[sz]ation\s+number)(?=[\s.:#]|$)\s*[:.#]?\s*\S/iu;
     const addressBoundary=new RegExp('^(?:'+labelSource+'|buyer|recipient|bill[ \\t]+to|företag|company|konto|account)(?=[\\s.:#]|$)','iu');
-    const streetRow=/^(?:[\p{L}][\p{L} .’'\-]{1,90}\s+\d{1,5}[A-Za-z]?|\d{1,5}[A-Za-z]?\s+[\p{L}][\p{L} .’'\-]{1,90})$/u;
+    const streetRow=/^(?:(?:post)?box[ \t]+\d{1,6}[A-Za-z]?|[\p{L}][\p{L} .’'\-]{1,90}\s+\d{1,5}[A-Za-z]?|\d{1,5}[A-Za-z]?\s+[\p{L}][\p{L} .’'\-]{1,90})$/iu;
     const postcodeRow=/^(?:SE[- ]?)?\d{3}\s?\d{2}\s+[\p{L}][\p{L} .’'\-]{1,70}$/u;
-    const joinedPartyRows=new Set();
-    for(const {label,value} of pairs){
-      if(!partyHeading.test(normalized(label.text))||value.row.index!==label.row.index+1)continue;
-      const body=[value.row,...lines.slice(value.row.index+1,value.row.index+4)];
-      if(body.length!==4||[label.row,...body].some(row=>disabled.has(row)||row.segments.length!==1))continue;
-      const [name,street,postcode,organization]=body;
-      if(!streetRow.test(normalized(street.source.text))||addressBoundary.test(normalized(street.source.text))||!postcodeRow.test(normalized(postcode.source.text))||!orgHeading.test(normalized(organization.source.text)))continue;
-      const sequence=[label.row,...body],scale=Math.min(...sequence.map(row=>row.segments[0].glyphHeight));
-      if(sequence.some(row=>Math.abs(row.box.x0-label.box.x0)>scale/2))continue;
-      if(sequence.slice(1).some((row,index)=>row.box.y0<sequence[index].box.y1||row.box.y0-sequence[index].box.y1>2*scale))continue;
-      const members=new Set(sequence.flatMap(row=>row.words)),region=union([...members]);
-      let obstructed=false;
-      for(const word of words){
-        if(++comparisons>MAX_COMPARISONS)return raw;
-        if(!members.has(word)&&intersects(word.bbox,region)){obstructed=true;break;}
+    const countryRow=/^(?:sverige|sweden)$/iu;
+    const joinedPartyRows=new Set(),movedPartyRows=new Set(),partyTailByAnchor=new Map();
+    const tryJoinPartyBlock=(startRows,anchorRow,emitAnchor=startRows.at(-1))=>{
+      const lastStart=startRows.at(-1);
+      if(movedPartyRows.has(emitAnchor)||partyTailByAnchor.has(emitAnchor))return true;
+      const columnBelow=lines
+        .filter(row=>row.index>lastStart.index&&!disabled.has(row)&&!movedPartyRows.has(row)&&row.segments.length===1&&row.box.y0>=lastStart.box.y1&&Math.abs(row.box.x0-anchorRow.box.x0)<=Math.min(anchorRow.segments[0].glyphHeight,row.segments[0].glyphHeight)/2)
+        .sort((a,b)=>a.box.y0-b.box.y0);
+      for(const addressLen of [0,2,3]){
+        const tail=columnBelow.slice(0,addressLen+1);
+        if(tail.length!==addressLen+1)continue;
+        const orgRow=tail.at(-1),addrRows=tail.slice(0,-1);
+        if(!orgHeading.test(normalized(orgRow.source.text)))continue;
+        const sequence=[...startRows,...tail];
+        if(sequence.some(row=>disabled.has(row)||row.segments.length!==1))continue;
+        const addrTexts=addrRows.map(row=>normalized(row.source.text));
+        if(addrTexts.some(t=>addressBoundary.test(t)))continue;
+        let validAddr=addressLen===0;
+        if(addressLen===2)validAddr=streetRow.test(addrTexts[0])&&postcodeRow.test(addrTexts[1]);
+        else if(addressLen===3)validAddr=streetRow.test(addrTexts[0])&&postcodeRow.test(addrTexts[1])&&countryRow.test(addrTexts[2]);
+        if(!validAddr)continue;
+        const scale=Math.min(...sequence.map(row=>row.segments[0].glyphHeight));
+        if(sequence.some(row=>Math.abs(row.box.x0-anchorRow.box.x0)>scale/2))continue;
+        if(sequence.slice(1).some((row,index)=>row.box.y0<sequence[index].box.y1||row.box.y0-sequence[index].box.y1>2*scale))continue;
+        let prev=orgRow,duplicateOrg=false;
+        for(const follow of columnBelow.slice(addressLen+1)){
+          const followText=normalized(follow.source.text);
+          if(follow.box.y0<prev.box.y1||follow.box.y0-prev.box.y1>2*scale)break;
+          if(partyHeading.test(followText)||partyComplete.test(followText)||/^(?:buyer|recipient|mottagare|bill[ \t]+to)\b/iu.test(followText))break;
+          if(orgHeading.test(followText)){duplicateOrg=true;break;}
+          prev=follow;
+        }
+        if(duplicateOrg)continue;
+        const members=new Set(sequence.flatMap(row=>row.words)),region=union([...members]);
+        let obstructed=false;
+        for(const word of words){
+          if(++comparisons>MAX_COMPARISONS)return false;
+          if(!members.has(word)&&intersects(word.bbox,region)){obstructed=true;break;}
+        }
+        if(obstructed)continue;
+        const contiguous=emitAnchor===lastStart&&tail.every((row,idx)=>row.index===lastStart.index+1+idx);
+        if(contiguous){
+          for(const row of [...startRows,...addrRows])joinedPartyRows.add(row);
+        }else{
+          partyTailByAnchor.set(emitAnchor,tail);
+          for(const row of tail)movedPartyRows.add(row);
+          joinedPartyRows.add(emitAnchor);
+          if(emitAnchor===lastStart)for(const row of startRows)joinedPartyRows.add(row);
+        }
+        return true;
       }
-      if(obstructed)continue;
-      for(const row of [label.row,name,street,postcode])joinedPartyRows.add(row);
+      return true;
+    };
+    for(const {label,value} of pairs){
+      if(!partyHeading.test(normalized(label.text))||value.row.index<=label.row.index||value.row.box.y0<label.row.box.y1)continue;
+      const emitAnchor=value.row.index===label.row.index+1?value.row:label.row;
+      if(!tryJoinPartyBlock([label.row,value.row],label.row,emitAnchor))return raw;
+    }
+    for(const row of lines){
+      if(disabled.has(row)||row.segments.length!==1||!partyComplete.test(normalized(row.source.text)))continue;
+      if(!tryJoinPartyBlock([row],row))return raw;
     }
     let rebuilt=text.slice(0,chunks[0].index);const output=[];
     for(const row of lines){
+      if(movedPartyRows.has(row))continue;
       const chunk=chunks[row.index],following=row.index+1<chunks.length?chunks[row.index+1].index:text.length;
       const gap=text.slice(chunk.index+chunk[0].length,following);
       const active=!disabled.has(row)&&(row.segments.length>1||row.segments.some(segment=>outgoing.has(segment.id)||incoming.has(segment.id)));
-      if(!active){rebuilt+=chunk[0]+(joinedPartyRows.has(row)?'\n':gap);output.push(row.source);continue;}
-      const parts=[];
-      for(const segment of row.segments){
-        if(incoming.has(segment.id))continue;
-        const partner=outgoing.get(segment.id),joined=partner?[...segment.words,...partner.words]:segment.words;
-        // Keep the proved label/value cell boundary distinct from the spaces
-        // inside a printed amount. Otherwise an uncertain rate tail such as
-        // "Moms 25" plus the separate cell "533,40" becomes "25 533,40".
-        const text=partner&&summaryLabels.has(segment.id)?segment.words.map(word=>word.text).join(' ')+'\t'+partner.words.map(word=>word.text).join(' '):joined.map(word=>word.text).join(' ');
-        parts.push(text);output.push({text:text+'\n',words:joined,bbox:union(joined)});
+      if(!active){rebuilt+=chunk[0]+(joinedPartyRows.has(row)?'\n':gap);output.push(row.source);}
+      else{
+        const parts=[];
+        for(const segment of row.segments){
+          if(incoming.has(segment.id))continue;
+          const partner=outgoing.get(segment.id),joined=partner?[...segment.words,...partner.words]:segment.words;
+          // Keep the proved label/value cell boundary distinct from the spaces
+          // inside a printed amount. Otherwise an uncertain rate tail such as
+          // "Moms 25" plus the separate cell "533,40" becomes "25 533,40".
+          const text=partner&&summaryLabels.has(segment.id)?segment.words.map(word=>word.text).join(' ')+'\t'+partner.words.map(word=>word.text).join(' '):joined.map(word=>word.text).join(' ');
+          parts.push(text);output.push({text:text+'\n',words:joined,bbox:union(joined)});
+        }
+        // Reconstructed fields are independent paragraphs. Their output order
+        // must not transfer a party section to a following unowned raw field.
+        const paired=row.segments.some(segment=>outgoing.has(segment.id));
+        rebuilt+=joinedPartyRows.has(row)?parts.join('\n')+(parts.length?'\n':''):parts.join('\n\n')+(paired&&parts.length?'\n':'')+gap;
       }
-      // Reconstructed fields are independent paragraphs. Their output order
-      // must not transfer a party section to a following unowned raw field.
-      const paired=row.segments.some(segment=>outgoing.has(segment.id));
-      rebuilt+=joinedPartyRows.has(row)?parts.join('\n')+(parts.length?'\n':''):parts.join('\n\n')+(paired&&parts.length?'\n':'')+gap;
+      const movedTail=partyTailByAnchor.get(row);
+      if(movedTail){
+        for(let t=0;t<movedTail.length;t++){
+          const tailRow=movedTail[t];
+          rebuilt+=chunks[tailRow.index][0]+(t<movedTail.length-1?'\n':'\n\n');
+          output.push(tailRow.source);
+        }
+      }
     }
     if(rebuilt===text)return raw;
     const retained=output.flatMap(row=>row.words),originals=new Set(words);

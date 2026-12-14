@@ -25,7 +25,7 @@ const row=(html,label)=>{
 };
 const elements=node=>!node||typeof node!=='object'?[]:Array.isArray(node)?node.flatMap(elements):[node,...elements(node.props?.children)];
 const text=node=>node==null||typeof node==='boolean'?'':Array.isArray(node)?node.map(text).join(' '):typeof node==='object'?text(node.props?.children):String(node);
-async function renderFixture(t,surface,body,{httpStatus=200,pending=false,interactive=false}={}){
+async function renderFixture(t,surface,body,{httpStatus=200,pending=false,interactive=false,canManageIntegrations=true}={}){
   const key='__gmail_operations_'+crypto.randomUUID().replaceAll('-',''),f={slots:[],cursor:0,effects:[],closed:false,scheduled:false,requests:[]};globalThis[key]=f;
   const equal=(a,b)=>a&&b&&a.length===b.length&&a.every((value,index)=>Object.is(value,b[index]));
   f.state=initial=>{const index=f.cursor++;f.slots[index]??={value:typeof initial==='function'?initial():initial};return[f.slots[index].value,value=>{f.slots[index].value=typeof value==='function'?value(f.slots[index].value):value;f.schedule();}];};
@@ -34,7 +34,7 @@ async function renderFixture(t,surface,body,{httpStatus=200,pending=false,intera
   f.schedule=()=>{if(f.closed||f.scheduled)return;f.scheduled=true;queueMicrotask(()=>{f.scheduled=false;f.render();});};
   const react=moduleUrl(`const f=globalThis[${JSON.stringify(key)}];export const useState=(...args)=>f.state(...args),useRef=(...args)=>f.ref(...args),useEffect=(...args)=>f.effect(...args);`);
   const noOriginal=moduleUrl('export function readInvoiceFile(){throw Error("Unexpected original read");}export function pdfPreview(){throw Error("Unexpected PDF rendering");}export function interpretInvoice(){throw Error("Unexpected interpretation");}');
-  const {default:Component}=await import(compile(`../components/gmail-${surface}.tsx`,{react,'@/lib/document-triage.js':new URL('../lib/document-triage.js',import.meta.url).href,'@/lib/local-ocr':noOriginal,'@/lib/imports':noOriginal,'@/lib/invoice-fields.js':noOriginal,'./document-ocr-status':compile('../components/document-ocr-status.tsx'),'./sync-recovery-notice':compile('../components/sync-recovery-notice.tsx')}));
+  const {default:Component}=await import(compile(`../components/gmail-${surface}.tsx`,{react,'@/components/company-workspace':moduleUrl(`export const useCompanyWorkspace=()=>({canWrite:true,canManageIntegrations:${canManageIntegrations}});`),'@/lib/document-triage.js':new URL('../lib/document-triage.js',import.meta.url).href,'@/lib/local-ocr':noOriginal,'@/lib/imports':noOriginal,'@/lib/invoice-fields.js':noOriginal,'./document-ocr-status':compile('../components/document-ocr-status.tsx'),'./sync-recovery-notice':compile('../components/sync-recovery-notice.tsx')}));
   let release;const gate=pending?new Promise(resolve=>{release=resolve;}):Promise.resolve();
   t.mock.method(globalThis,'fetch',async(path,options={})=>{
     f.requests.push({path,method:options.method||'GET'});
@@ -47,6 +47,15 @@ async function renderFixture(t,surface,body,{httpStatus=200,pending=false,intera
   f.render();for(let iteration=0;iteration<10;iteration++)await new Promise(resolve=>setImmediate(resolve));
   const html=renderToStaticMarkup(f.tree);return interactive?{...f,html}:html;
 }
+
+test('accountant can read Gmail status without starting connector work',async t=>{
+  const {tree,requests,html}=await renderFixture(t,'workspace',status(),{interactive:true,canManageIntegrations:false});
+  const actions=elements(tree).filter(e=>e.type==='button'&&/Hämta fakturaunderlag|Koppla från Gmail|Tolka väntande underlag|Pausa dokumentautomatik/.test(text(e.props.children)));
+  assert.equal(actions.length,4);
+  for(const action of actions)assert.equal(action.props.disabled,true);
+  assert.match(html,/Fakturor från Gmail/);
+  assert.deepEqual(requests.map(r=>r.method),['GET']);
+});
 
 for(const surface of ['summary','workspace']){
   test(`Gmail ${surface}: manual fetch, automatic invocation and document processing retain their own evidence`,async t=>{

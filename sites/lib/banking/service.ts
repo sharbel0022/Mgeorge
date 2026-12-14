@@ -146,7 +146,7 @@ const BANK_PROVIDER_MESSAGES: Readonly<Record<string, string>> = Object.freeze({
   BANK_SYNC_RESTART_REQUIRED: 'Bankens sidnyckel har gått ut. Börja om hämtningen. Ingen import gjordes.',
   BANK_RESOURCE_UNAVAILABLE: 'Den begärda bankuppgiften finns inte tillgänglig.',
   INVALID_REQUEST: 'Bankförfrågan är ogiltig. Uppdatera sidan och försök igen.',
-  INVALID_CONFIGURATION: 'Banktjänsten behöver aktiveras av systemadministratören.',
+  INVALID_CONFIGURATION: 'Enable Bankings serverinställningar är ogiltiga.',
   INVALID_PRIVATE_KEY: 'Banktjänstens skyddade serveruppgifter kunde inte verifieras.',
   RESPONSE_TOO_LARGE: 'Bankens svar var för stort. Välj en kortare period. Ingen import gjordes.',
   NO_LINKED_ACCOUNTS: 'Applikationen saknar tillåtna bankkonton. Kontrollera kontoaktiveringen hos Enable Banking.',
@@ -230,7 +230,12 @@ export function bankFailure(error: unknown): Response {
   if (code === 'BANK_BUSY') return response({ error: 'En bankåtgärd pågår redan. Vänta tills den är klar innan du försöker igen.' }, 409);
   if (code === 'BANK_STORAGE_UNAVAILABLE') return response({ error: 'Säker lagring för bankanslutningen är inte konfigurerad ännu.' }, 503);
   if (code === 'BANK_SECRET_UNREADABLE') return response({ error: 'Bankanslutningens skyddade uppgifter kunde inte läsas. Kontakta administratören.' }, 503);
-  if (error instanceof RuntimeBankError || code === 'BANK_RUNTIME_CONFIGURATION_CHANGED') return response({ error: 'Banktjänsten behöver aktiveras av systemadministratören.' }, 409);
+  if (error instanceof RuntimeBankError || code === 'BANK_RUNTIME_CONFIGURATION_CHANGED') {
+    const message = error instanceof RuntimeBankError && error.code === 'BANK_CALLBACK_CONFIGURATION_INVALID'
+      ? 'Bankens returadress saknas, är ogiltig eller hör till en annan webbplats.'
+      : configurationStatus().message || 'Bankens serverinställningar har ändrats. Läs in status igen.';
+    return response({ error: message }, 409);
+  }
   if (error instanceof BankError) return response({ error: error.message }, error.status);
   if (error instanceof BankPeriodError) return response({error: error.message, code: error.code}, error.code === 'BANK_DATE_RANGE_INVALID' ? 400 : 409);
   return response({ error: 'Bankåtgärden kunde inte slutföras. Försök igen. Dina tidigare fakturor och bankhändelser är kvar.' }, 500);
@@ -313,9 +318,11 @@ async function checkedApplication(row: NonNullable<Awaited<ReturnType<typeof app
   const info = await getApplication(await providerConfig(row));
   await providerConfig(row);
   if (bankRedirectUrl() !== redirectUrl) throw new RuntimeBankError('BANK_CALLBACK_CONFIGURATION_INVALID', 'Banktjänstens returadress kunde inte verifieras.');
-  if (info.kid !== row.application_id || info.environment !== metadata(row).environment || !info.services.includes('AIS') || !info.countries.includes('SE') || !info.redirect_urls.includes(redirectUrl)) throw new BankError('Banktjänsten behöver aktiveras av systemadministratören. Kontrollera registrerad miljö, svensk läsåtkomst och returadress hos Enable Banking.', 409);
+  if (info.kid !== row.application_id || info.environment !== metadata(row).environment) throw new BankError('Applikations-ID eller miljö stämmer inte med registreringen hos Enable Banking.', 409);
+  if (!info.services.includes('AIS') || !info.countries.includes('SE')) throw new BankError('Applikationen saknar läsåtkomst till svenska konton hos Enable Banking.', 409);
+  if (!info.redirect_urls.includes(redirectUrl)) throw new BankError('Registrera den här webbplatsens exakta returadress i den befintliga Enable Banking-applikationen.', 409);
   await saveApplicationMetadata(row, info, lease);
-  if (requireActive && !info.active) throw new BankError('Banktjänsten behöver aktiveras av systemadministratören. Enable Banking har ännu inte godkänt applikationen.', 409);
+  if (requireActive && !info.active) throw new BankError('Enable Banking har inte aktiverat applikationen.', 409);
   return info;
 }
 
@@ -338,11 +345,22 @@ export async function status(request: Request): Promise<Response> {
   // Never salvage a partial account selection from malformed metadata.
   const selected = selection.invalid ? [] : selection.values;
   const runWarnings = storedRunWarnings(run);
-  const bankAccounts = conn && storageReady() ? await accounts(conn) : [];
+  const activation = configurationStatus();
   const savedConsent = conn ? consentMetadata(conn) : null;
-  const authority = conn ? await currentCompanyAuthorization(conn, 'read') : null;
+  let bankAccounts: Awaited<ReturnType<typeof accounts>> = [];
+  let authority: Awaited<ReturnType<typeof currentCompanyAuthorization>> | null = null;
+  if (conn && storageReady()) {
+    try {
+      bankAccounts = await accounts(conn);
+      authority = await currentCompanyAuthorization(conn, 'read');
+    } catch (error) {
+      if (!(error instanceof Error) || error.message !== 'BANK_SECRET_UNREADABLE') throw error;
+      activation.storageIssue = 'unreadable';
+      bankAccounts = [];
+    }
+  }
   const needsAuthority = savedConsent?.mode === 'company' && authority?.status !== 'verified';
-  const health = connectionHealth(app, conn, selected, savedConsent, authority);
+  const health = connectionHealth(activation.storageIssue ? null : app, conn, selected, savedConsent, authority);
   const diagnostic = await latestConnectionDiagnostic(conn);
   const latestFlow = await db().prepare('SELECT * FROM bank_auth_flows WHERE owner=? ORDER BY created_at DESC,rowid DESC LIMIT 1').bind(user.userId).first<BankFlowRow>();
   let context: FlowContext | null = null;
@@ -363,7 +381,7 @@ export async function status(request: Request): Promise<Response> {
       status: expiredFlow ? 'expired' : latestFlow.status, expiresAt: latestFlow.expires_at,
       reason: requiresRestart ? 'CONSENT_RESTART_REQUIRED' : expiredFlow ? latestFlow.status === 'pending' ? 'CALLBACK_NOT_RECEIVED' : 'AUTHORIZATION_OUTCOME_UNKNOWN' : latestFlow.result_code || null,
       connectionId: context ? latestFlow.connection_id || null : null } : null,
-    storageReady: storageReady(), configured: Boolean(app), activation: configurationStatus(),
+    storageReady: storageReady() && !activation.storageIssue, configured: Boolean(app), activation,
     application: app ? safeApplication(metadata(app),redirectUrl) : null,
     redirectUrl, callback, syncMode: conn?.auto_sync_enabled === 1 ? 'automatic' : 'manual',
     automatic: { enabled: conn?.auto_sync_enabled === 1, intervalHours: 6, lastAttemptAt: conn?.auto_last_attempt_at ?? null,
@@ -399,7 +417,7 @@ export async function status(request: Request): Promise<Response> {
 export async function saveConfig(request: Request): Promise<Response> {
   await identity(request);
   // Intentionally do not read or persist a browser-supplied private key.
-  throw new BankError('Banktjänsten behöver aktiveras av systemadministratören. Anslutningsuppgifter tas endast emot som skyddade serverhemligheter.', 405);
+  throw new BankError('Anslutningsuppgifter tas endast emot som skyddade serverhemligheter.', 405);
 }
 
 export async function removeConfig(request: Request): Promise<Response> {
@@ -419,7 +437,7 @@ export async function banks(request: Request): Promise<Response> {
   const user = await identity();
   bankCompanyContext(user.userId, new URL(request.url).searchParams.get('companyId') ?? undefined);
   const row = await application(user.userId);
-  if (!row || !storageReady()) throw new BankError('Banktjänsten behöver aktiveras av systemadministratören.', 409);
+  if (!row || !storageReady()) throw new BankError(configurationStatus().message || 'Kontrollera den befintliga krypteringsnyckeln i Sites innan du fortsätter.', 409);
   const config = await providerConfig(row);
   await checkedApplication(row);
   const entries = await listBusinessBanks(config);
@@ -440,7 +458,7 @@ export async function connect(request: Request): Promise<Response> {
   if (new URL(request.url).origin !== new URL(redirectUrl).origin) throw new RuntimeBankError('BANK_CALLBACK_CONFIGURATION_INVALID', 'Bankens returadress hör till en annan webbplats. Starta bankanslutningen på tjänstens konfigurerade adress.');
   return withBankLock(user.userId, async lease => {
     const app = await application(user.userId);
-    if (!app || !storageReady()) throw new BankError('Banktjänsten behöver aktiveras av systemadministratören.', 409);
+    if (!app || !storageReady()) throw new BankError(configurationStatus().message || 'Kontrollera den befintliga krypteringsnyckeln i Sites innan du fortsätter.', 409);
     const existing = await connection(user.userId);
     if (body.renewConnectionId && (!existing?.encrypted_session || existing.id !== body.renewConnectionId)) throw new BankError('Anslutningen som ska förnyas finns inte för företaget.', 409);
     if (existing?.encrypted_session && !body.renewConnectionId) throw new BankError('Det finns redan en bankanslutning. Välj Förnya anslutningen.', 409);
@@ -843,7 +861,7 @@ export async function revalidateConsent(request?: Request): Promise<Response> {
     if(!selected.length)throw bankAccountScopeError('SAVED_SELECTION_EMPTY');
     const assertApplication=(current:Awaited<ReturnType<typeof application>>)=>{
       if(!current||current.generation!==app.generation)throw new ConsentError('CONSENT_APPLICATION_CHANGED',409);
-      if(connectionHealth(current,conn,selected,null,null).status==='configuration_required')throw new BankError('Banktjänsten behöver aktiveras av systemadministratören.',409);
+      if(connectionHealth(current,conn,selected,null,null).status==='configuration_required')throw new BankError('Bankens lagrade anslutning stämmer inte med den aktiva serverkonfigurationen.',409);
       return current;
     };
     assertApplication(app);

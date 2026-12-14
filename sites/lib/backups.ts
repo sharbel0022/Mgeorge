@@ -6,6 +6,8 @@ export async function runOwnerBackup(owner:string){
  if(config.BACKUP_ENABLED!=='true')return{status:'disabled'};
  if(!env.BUCKET||!config.BACKUP_ENCRYPTION_KEY)throw Error('Backupkonfigurationen behöver kontrolleras.');
  const boundary=await companyBoundaryForOwner(owner);
- return await backupStep(db(),env.BUCKET,owner,config.BACKUP_ENCRYPTION_KEY,new Date(),5,{companyBoundary:boundary??undefined});
+ const parsedLimit=Number(config.BACKUP_STEP_LIMIT);
+ const stepLimit=Number.isInteger(parsedLimit)&&parsedLimit>=1?Math.min(50,parsedLimit):25;
+ return await backupStep(db(),env.BUCKET,owner,config.BACKUP_ENCRYPTION_KEY,new Date(),stepLimit,{companyBoundary:boundary??undefined});
 }
 export async function backupRpc(run=false){const user=await identity();return response(run?await runOwnerBackup(user.userId):{enabled:config.BACKUP_ENABLED==='true',...await backupStatus(db(),user.userId)});}

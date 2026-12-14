@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createSaasBankRuntime} from '../lib/banking/saas-bank-runtime.js';
 import {parseSnapshot} from '../lib/onboarding/contract.ts';
 import {mutationAllowed} from '../lib/onboarding/client.ts';
-import {fixtureTransport,CONFIG,codec,AUTH_ID,CONSENT_ID,ACCOUNT,ACCOUNT_ID,json} from './helpers/openpayments-fixture.mjs';
+import {currentConsentTransport,CONFIG,codec,AUTH_ID,CONSENT_ID,ACCOUNT,ACCOUNT_ID,json} from './helpers/openpayments-fixture.mjs';
 
 const consentPath='/psd2/consent/v1/consents';
 const context={version:'company-context-v1',companyId:'company-a',storageOwner:'owner-a',actorId:'actor-a',role:'owner',companyVersion:1,membershipVersion:1,contextVersion:1};
@@ -12,7 +12,7 @@ const startBody={bankId:'OPBKSE21',expectedRevision:0,permissions:['accounts:rea
 function fixture({companyId=context.companyId,storageOwner=context.storageOwner,account=ACCOUNT}={}){
  let row={revision:0,value:null},interruptRevocation=false,failKnownHandleOnce=false;
  const companyContext={...context,companyId,storageOwner};
- const transport=fixtureTransport({
+ const transport=currentConsentTransport({
   [`PUT ${consentPath}/${CONSENT_ID}/authorisations/${AUTH_ID}`]:()=>json({scaStatus:'started',_links:{scaOAuth:{href:`https://oauth.sandbox.openbankingplatform.com/connect/authorize?client_id=[CLIENT_ID]&scope=accountinformation%20corporate&response_type=code&redirect_uri=[TPP_REDIRECT_URI]&state=[TPP_STATE]&acr_values=idp:OPBKSE21%20consentId:${CONSENT_ID}%20ConsentAuthorisationId:${AUTH_ID}`}}},200,{'aspsp-sca-approach':'REDIRECT'}),
   'GET /psd2/accountinformation/v1/accounts':()=>json({accounts:[structuredClone(account)]}),
   [`GET /psd2/accountinformation/v1/accounts/${ACCOUNT_ID}`]:()=>json(structuredClone(account)),

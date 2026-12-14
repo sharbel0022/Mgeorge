@@ -10,16 +10,24 @@ const fixture=()=>{
 test('matching respects direction, balances and prevents double-match',()=>{
   const {db,cleanup}=fixture();
   try{
-    db.prepare('INSERT INTO invoices(id,direction,invoice_number,party,total_cents) VALUES(?,?,?,?,?)').run('i1','customer','0604','Kund AB',187500);
-    db.prepare('INSERT INTO invoices(id,direction,invoice_number,party,total_cents) VALUES(?,?,?,?,?)').run('i2','supplier','123','Leverantör AB',25000);
+    // Cross a second boundary so the newer supplier sorts before the customer.
+    const insert=db.prepare('INSERT INTO invoices(id,direction,invoice_number,party,total_cents,created_at) VALUES(?,?,?,?,?,?)');
+    insert.run('i1','customer','0604','Kund AB',187500,'2026-11-02 00:00:59');
+    insert.run('i2','supplier','123','Leverantör AB',25000,'2026-11-02 00:01:00');
     const x={account:'MG',booked_at:'2026-10-26',amount_cents:187500,currency:'SEK',payer:'Kund AB',reference:'0604',bank_reference:'BANK123',payer_bankgiro:'999-0003',description:''};
     assert.equal(storeTransactions(db,[x,x],'test').imported,1);
     assert.equal(db.prepare('SELECT payer_bankgiro FROM bank_transactions').get().payer_bankgiro,'999-0003');
     const t=db.prepare('SELECT id FROM bank_transactions').get().id;
     assert.throws(()=>allocate(db,'i2',t,25000),/riktning/);
-    allocate(db,'i1',t,125000);assert.equal(listInvoices(db)[0].paid_cents,125000);
+    allocate(db,'i1',t,125000);
+    const balance=id=>listInvoices(db).find(invoice=>invoice.id===id);
+    assert.equal(balance('i1').paid_cents,125000);
+    assert.equal(balance('i1').remaining_cents,62500);
+    assert.equal(balance('i2').paid_cents,0);
     assert.throws(()=>allocate(db,'i1',t,70000),/saldo|UNIQUE/);
-    assert.equal(listInvoices(db)[0].status,'partial');
+    assert.equal(balance('i1').status,'partial');
+    assert.equal(balance('i1').paid_cents,125000);
+    assert.equal(balance('i2').remaining_cents,25000);
   }finally{cleanup();}
 });
 test('matching refuses transactions missing payer and reference',()=>{

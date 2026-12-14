@@ -18,7 +18,8 @@
 .app-shell .sidebar { background: #fff; border-right: 1px solid var(--line); }
 .app-shell .brand { color: #171717; gap: 9px; letter-spacing: -.7px; }
 .app-shell .brand strong { color: #171717; }
-.app-shell .workspace { min-height: 76px; color: #222; border: 1px solid #dedede; background: #f8f8f8; text-decoration: none; }
+.app-shell .desktop-navigation { overflow-y: auto; }
+.app-shell .workspace { flex-shrink: 0; min-height: 76px; color: #222; border: 1px solid #dedede; background: #f8f8f8; text-decoration: none; }
 .app-shell .workspace:hover { border-color: #777; background: #f1f1f1; }
 .app-shell .workspace > div { min-width: 0; }
 .app-shell .workspace strong { font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
@@ -192,7 +193,9 @@
   .app-shell .search-field input { font-size: 16px; }
   .app-shell .heading-actions { display: flex; padding-top: 16px; gap: 10px; }
   .app-shell .heading-actions .btn { flex: 1; white-space: normal; }
-  .app-shell .panel-heading { padding: 18px 16px; }
+  .app-shell .panel-heading { padding: 18px 16px; flex-wrap: wrap; }
+  .app-shell .panel-heading > :is(.search-field,.btn) { flex: 1 1 100%; max-width: 100%; min-width: 0; }
+  .app-shell .panel-heading .search-field input { width: 100%; min-width: 0; }
   .app-shell .panel-heading h2 { font-size: 15px; }
   .app-shell .table-toolbar { padding: 16px; }
   .app-shell .invoice-tools { gap: 10px; }
@@ -221,6 +224,10 @@
   .app-shell .field :is(input,select,textarea) { font-size: 16px; }
   .app-shell .details-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px 14px; }
   .app-shell .details-grid dd { overflow-wrap: anywhere; }
+}
+@media (max-width: 480px) {
+  .modal-shell .modal-footer { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; padding: 12px 15px; }
+  .modal-shell .modal-footer > .btn { width: 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 }
 @media (max-width: 380px) {
   .app-shell main { padding-inline: 12px; }

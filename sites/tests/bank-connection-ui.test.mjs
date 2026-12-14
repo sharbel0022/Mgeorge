@@ -95,3 +95,33 @@ test('expired consent makes renewal the primary next step', async t => {
   assert.match(text(primary[0]), /Förnya anslutningen/);
   assert.equal(f.requests.length, 1);
 });
+
+test('missing company evidence blocks renewal before BankID but preserves independent bank checks', async t=>{
+  const payload=status();
+  payload.connection.status='reauth_required';
+  payload.callback={originMatches:true};
+  payload.activation={companyEvidenceMissing:true};
+  const f=await fixture(t,payload);
+  assert.match(text(f.tree),/Företagsbehörighet saknas för förnyelse/);
+  assert.equal(f.find(node=>node.type==='button'&&text(node).includes('Förnya anslutningen')).props.disabled,true);
+  const check=f.find(node=>node.type==='button'&&text(node).includes('Kontrollera bank och returadress'));
+  assert.equal(check.props.disabled,false);
+  const calls=[];
+  globalThis.fetch=async input=>{
+    calls.push(input);
+    return Response.json(input==='/api/bank/banks'?{banks:[{name:payload.connection.bankName,country:'SE'}]}:payload);
+  };
+  check.props.onClick();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(calls,['/api/bank/banks','/api/bank/status']);
+  assert.match(text(f.tree),/Enable Banking har bekräftat/);
+  assert.equal(f.find(node=>node.type==='button'&&text(node).includes('Förnya anslutningen')).props.disabled,true);
+});
+test('missing and unreadable encrypted storage are not described as an expired bank grant', async t=>{
+  const payload=status();
+  payload.storageReady=false;
+  payload.activation={storageIssue:'unreadable'};
+  const f=await fixture(t,payload);
+  assert.match(text(f.tree),/ursprungliga krypteringsnyckeln/);
+  assert.doesNotMatch(text(f.tree),/Behöver förnyas|Ansluten och verifierad/);
+});

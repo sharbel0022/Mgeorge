@@ -109,10 +109,17 @@ test('pending revocation is visible and bank retrieval is disabled',()=>{
   assert.match(html,/Frånkoppling väntar/);assert.match(html,/data-sync="test-connection" disabled/);assert.doesNotMatch(html,/>Ansluten</);
 });
 
-test('new connect requests carry the server-resolved company and explicit read scope',async()=>{
+test('new and renewal requests use the server company context without forbidden body selectors',async()=>{
   const view=ui();bankFixture(view,[],{company:{id:'workspace:synthetic'}});
   view.run("globalThis.requestBody=null;api=async(path,method,body)=>{requestBody=body;return {url:'https://auth.enablebanking.com/ais/start?sessionid=synthetic'};}");
-  await view.run('connectBank()');const body=plain(view.run('requestBody'));assert.equal(body.companyId,'workspace:synthetic');assert.deepEqual(body.requiredScopes,['accounts:read','transactions:read']);
+  const requiredScopes=['accounts:read','transactions:read'];
+  await view.run('connectBank()');
+  assert.deepEqual(plain(view.run('requestBody')),{requiredScopes});
+  await view.run('connectBank("renew-test")');
+  assert.deepEqual(plain(view.run('requestBody')),{requiredScopes,renew_connection_id:'renew-test'});
+  view.run("requestBody=null;companyClient={snapshot:{context:{companyId:'other'}}}");
+  await assert.rejects(view.run('connectBank()'),/Företaget har ändrats/);
+  assert.equal(view.run('requestBody'),null);
 });
 
 test('bank date controls stay on the UTC day after Swedish midnight without changing invoice dates',()=>{
@@ -150,6 +157,24 @@ test('expired sessions erase private state and browser history cannot restore it
   assert.match(view.html(),/id="login-form"/);assert.doesNotMatch(view.html(),/PRIVATE/);
   view.run("state.audit=[{secret:'PRIVATE LATE AUDIT'}];render()");
   assert.equal(view.run('state.audit.length'),0);assert.doesNotMatch(view.html(),/PRIVATE/);
+});
+
+test('Back reloads audit and late history responses never replace a different page',async()=>{
+  const view=ui();
+  let release;
+  view.set('gate',new Promise(resolve=>{release=resolve;}));
+  view.run("api=path=>{if(path!=='/audit')throw Error(path);return gate};navigate('history')");
+  assert.match(view.html(),/Hämtar historik/);
+  view.run("navigate('settings')");
+  const before=view.html();
+  release({items:[{action:'late',details:'Discard this'}]});
+  await Promise.resolve();
+  assert.equal(view.run('state.audit.length'),0);
+  assert.equal(view.html(),before);
+  view.run("location.search='?tab=history';api=async()=>({items:[{action:'invoice_created',created_at:'2026-01-01',details:'Fresh event'}]})");
+  view.dispatch('popstate');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.match(view.html(),/Fresh event/);
 });
 
 test('a refresh completed after authentication loss cannot restore company records',async()=>{
@@ -262,4 +287,31 @@ test('Bankgiro aggregate review does not expose a match approval and explains mi
   assert.match(view.run('dialogHtml'),/Betalardetaljer saknas – importera betalningsspecifikation/);
   assert.match(view.run('dialogHtml'),/Bankens transaktionsreferens/);
   assert.match(view.run('dialogHtml'),/Företagets Bankgiro/);
+});
+
+test('local connection dialogs link to the published pages without forwarding state or secrets',async()=>{
+  for(const service of ['bank','gmail']){
+    const view=ui();
+    view.set('data',{local:true,configured:false,storageReady:true,connections:[],activation:{message:'Saknar inställningar'},token:'private-synthetic'});
+    view.run(`state.${service}=data;globalThis.dialogHtml='';modal=(_,html)=>{dialogHtml=html;};api=()=>{throw Error('unexpected network')};`);
+    await view.run(service==='bank'?'connectBank()':'gmailAction()');
+    const html=view.run('dialogHtml');
+    assert.match(html,/lokala versionen/);
+    assert.ok(html.includes('https://mg-fakturakoll-sharbel.sharbelrasho.chatgpt.site/'+service+'"'));
+    assert.doesNotMatch(html,/private-synthetic|client_secret|state=/);
+    view.run('data.local=false');
+    assert.doesNotMatch(view.run(`setupNotice('${service}')`),/chatgpt\.site/);
+  }
+});
+test('Gmail storage and retry errors do not launch a new OAuth flow',async()=>{
+  const view=ui();
+  view.run("state.gmail={configured:true,storageReady:false,status:'connected',connection:{}}");
+  assert.match(view.run('gmailNotice()'),/krypteringsnyckeln/);
+  assert.equal(view.run('gmailConnected()'),false);
+  view.run("state.gmail.storageReady=true;state.gmail.status='retry_wait'");
+  assert.equal(view.run('gmailCanFetch()'),true);
+  assert.match(view.run('gmailNotice()'),/Vänta/);
+  view.run("state.gmail.status='missing_scope'");
+  assert.equal(view.run('gmailCanFetch()'),false);
+  assert.match(view.run('gmailNotice()'),/Läsbehörighet/);
 });

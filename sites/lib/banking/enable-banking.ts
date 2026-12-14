@@ -171,7 +171,7 @@ function base64url(bytes: Uint8Array): string {
 
 async function signedToken(config: ProviderConfig): Promise<string> {
   if (!config || !UUID.test(config.applicationId) || typeof config.privateKeyPem !== 'string' || config.privateKeyPem.length > 16_384) {
-    throw new ProviderError('INVALID_CONFIGURATION', 'Banktjänsten behöver aktiveras av systemadministratören.', 400);
+    throw new ProviderError('INVALID_CONFIGURATION', 'Enable Bankings serverinställningar är ogiltiga.', 400);
   }
   try {
     const match = /^\s*-----BEGIN PRIVATE KEY-----\s+([A-Za-z0-9+/=\s]+)\s+-----END PRIVATE KEY-----\s*$/.exec(config.privateKeyPem);
@@ -187,7 +187,7 @@ async function signedToken(config: ProviderConfig): Promise<string> {
     const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(input));
     return `${input}.${base64url(new Uint8Array(signature))}`;
   } catch {
-    throw new ProviderError('INVALID_PRIVATE_KEY', 'Banktjänsten behöver aktiveras av systemadministratören. Serverns bankuppgifter kunde inte verifieras.', 400);
+    throw new ProviderError('INVALID_PRIVATE_KEY', 'Bankens privata signeringsnyckel kunde inte verifieras.', 400);
   }
 }
 
@@ -255,7 +255,7 @@ function mappedError(status: number, payload: unknown, retryHeader: string | nul
   if (code === 'ASPSP_PSU_ACTION_REQUIRED') return new ProviderError('BANK_ACTION_REQUIRED', 'Banken kräver en åtgärd från dig. Logga in hos banken och kontrollera meddelanden och behörigheter.', 409);
   if (status === 408 || code === 'ASPSP_TIMEOUT') return new ProviderError('BANK_TIMEOUT', 'Banktjänsten svarade inte i tid. Försök igen om en stund.', 504, true);
   if (['PSU_HEADER_NOT_PROVIDED', 'PSU_HEADER_INVALID', 'PSUHEADERNOT_PROVIDED'].includes(code)) return new ProviderError('BANK_USER_CONTEXT_REQUIRED', 'Banken behöver en aktiv användarsession. Öppna sidan och försök hämta bankhändelser igen.', 409);
-  if (status === 401 || ['AUTHORIZATION_NOT_PROVIDED', 'UNAUTHORIZED_ACCESS', 'WRONG_CREDENTIALS_PROVIDED'].includes(code)) return new ProviderError('PROVIDER_AUTHORIZATION_FAILED', 'Banktjänsten behöver aktiveras av systemadministratören. Enable Banking kunde inte verifiera serverns åtkomst.', 400);
+  if (status === 401 || ['AUTHORIZATION_NOT_PROVIDED', 'UNAUTHORIZED_ACCESS', 'WRONG_CREDENTIALS_PROVIDED'].includes(code)) return new ProviderError('PROVIDER_AUTHORIZATION_FAILED', 'Enable Banking kunde inte verifiera serverns åtkomst.', 400);
   if (status === 403 || ['ACCESS_DENIED', 'UNAUTHORIZED_IP'].includes(code)) return new ProviderError('PROVIDER_ACCESS_DENIED', 'Enable Banking har inte aktiverat åtkomsten. Kontrollera applikationens status och avtal.', 403);
   if (code === 'WRONG_ASPSP_PROVIDED') return new ProviderError('BANK_UNAVAILABLE', 'Bankalternativet är inte längre tillgängligt. Hämta banklistan igen.', 409);
   if (code === 'WRONG_CONTINUATION_KEY') return new ProviderError('BANK_SYNC_RESTART_REQUIRED', 'Bankens sidnyckel har gått ut. Börja om hämtningen. Ingen import gjordes.', 409);

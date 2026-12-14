@@ -10,7 +10,6 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH);
 const output = process.env.MGEORGE_ONBOARDING_QA;
 if (!output) throw new Error('MGEORGE_ONBOARDING_QA is required');
-const base = 'http://127.0.0.1:5178';
 const manifest = JSON.parse(readFileSync(join(output, 'manifest.json'), 'utf8'));
 const verify = () => {
   for (const item of manifest.inputs) assert.equal(sha256(readFileSync(join(root, item.path))), item.sha256, item.path);
@@ -20,6 +19,7 @@ let browser, server;
 const receipt = { syntheticOnly: true, scope: 'Actual CompanyWorkspace plus BankPage; synthetic intercepted API contract', realBankVerification: 'NOT_RUN', results: [], externalRequests: [], browserErrors: [], requests: [], assetChecks: [], runnerErrors: [] };
 try {
   verify(); server = await startServer();
+  const base = 'http://127.0.0.1:' + server.address().port;
   browser = await chromium.launch({ headless: true, ...(process.env.MGEORGE_QA_CHROMIUM ? { executablePath: process.env.MGEORGE_QA_CHROMIUM } : {}) });
   receipt.browserVersion = browser.version();
   async function scenario(width = 390) {

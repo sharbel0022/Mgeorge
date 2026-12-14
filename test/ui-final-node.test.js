@@ -155,11 +155,13 @@ test('home presents four primary decisions with existing totals and their scopes
   const v=view();fixture(v);
   v.run("state.dashboard={supplier_open_cents:32000};state.control={counts:{review:3,messages:0,gmail_documents:0},totals:{verified_paid_cents:5000,remaining_cents:7500,billed_cents:12500,verified_outstanding_cents:0,overdue_count:0,overdue_cents:0},queue:[],run:null}");
   const before=v.run('JSON.stringify(state.control)'),html=v.run('paymentControlOverview()');
-  const cards=html.match(/<div class="stat-grid control-stats">([\s\S]*?)<\/div><p class="control-accounting-note">/)?.[1]||'';
+  const cards=html.match(/<div class="stat-grid control-stats">([\s\S]*?)<\/div>\s*<div class="mg-flow">/)?.[1]||'';
   assert.equal((cards.match(/class="stat /g)||[]).length,4);
   for(const label of ['Inbetalt','Kvar att få','Att betala','Behöver granskas'])assert.ok(cards.includes(label),label);
   assert.match(cards,/320\s*kr/);
   assert.match(cards,/hela registret/);
+  assert.match(cards,/data-nav="customers" data-filter="received"/);
+  assert.match(cards,/data-nav="suppliers" data-filter="open"/);
   assert.equal((html.match(/data-control-start/g)||[]).length,1);
   assert.equal(v.run('JSON.stringify(state.control)'),before);
 });

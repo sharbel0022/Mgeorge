@@ -1,8 +1,47 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {reconstructOcrLayout} from '../sites/lib/ocr-layout.js';
+import {recognizeInvoicePage,reconstructOcrLayout} from '../sites/lib/ocr-layout.js';
+import {createCanvas,loadImage} from '@napi-rs/canvas';
+import {runDocumentProcess,interpretInvoice} from '../src/invoice-extraction.js';
+import {buildOpticalInputs} from './helpers/ocr-quality-corpus.mjs';
 import {ocrInputHash,collectOcrBankgiroPage,bindOcrBankgiroEvidence,assessOcrBankgiro} from '../sites/lib/ocr-bankgiro-evidence.js';
 import {word,observation,allWords,textRows,inlineColumns,totalReferenceMix} from './helpers/ocr-layout-fixtures.mjs';
+
+test('one orientation retry selects a complete observation without mixing word evidence',async()=>{
+  const first={confidence:30,text:'Unlabelled observation with no usable headings',blocks:[]};
+  const rotated={confidence:88,text:'Fakturanummer: 0606\nOCR: 000018\nAtt betala: 15 kr',blocks:[{id:'turned'}]};
+  for(const [initial,second,expected,count] of [
+    [first,rotated,rotated,2],[first,{...rotated,confidence:63},first,2],
+    [first,{...rotated,text:'OCR: 000018'},first,2],
+    [{...first,text:first.text+' OCR 000019'},rotated,null,1],
+    [{...first,confidence:80},rotated,null,1],[{...first,text:''},rotated,null,1]
+  ]){
+    const calls=[];
+    const result=await recognizeInvoicePage({recognize(input,options){
+      assert.equal(input,'same source');calls.push(options);
+      return {data:calls.length===1?initial:second};
+    }},'same source');
+    assert.equal(result,expected??initial);
+    assert.equal(calls.length,count);
+    if(count===2)assert.equal(calls[1].rotateRadians,Math.PI);
+  }
+});
+
+test('real rotated Swedish PNGs retain leading zeros and original hash, never automatic approval',async()=>{
+  const sample=(await buildOpticalInputs()).find(x=>x.format==='png');
+  const image=await loadImage(sample.bytes);
+  for(const angle of [Math.PI,1.5*Math.PI]){
+    const canvas=createCanvas(image.width,image.height),ctx=canvas.getContext('2d');
+    ctx.translate(image.width/2,image.height/2);ctx.rotate(angle);
+    ctx.drawImage(image,-image.width/2,-image.height/2);
+    const bytes=canvas.toBuffer('image/png'),hash=ocrInputHash(bytes);
+    const result=await runDocumentProcess(bytes,'image/png');
+    assert.equal(result.ocrEvidence.inputSha256,hash);
+    const parsed=interpretInvoice(result.text,{...sample.metadata,method:'ocr',ocrConfidence:result.confidence,ocrEvidence:result.ocrEvidence,ocrInputSha256:hash});
+    assert.deepEqual(['invoice_number','total_cents','reference'].map(k=>parsed.fields[k].value),['0606',375000,'000018']);
+    assert.notEqual(parsed.level,'green');
+  }
+});
 
 function apply(sample){
   const before=structuredClone(sample),result=reconstructOcrLayout(sample.text,sample.blocks);

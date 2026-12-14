@@ -100,9 +100,15 @@ export function reconciliationData(db,{owner,connectionId,referenceContext}={}){
   }));
   const links=db.prepare('SELECT * FROM payer_links').all().filter(link=>link.verified_by!=='allocation'||usablePayerEvidence.has(JSON.stringify([link.invoice_id,link.payer,link.account])));
   const invoiceDocuments=new Map(db.prepare('SELECT * FROM documents WHERE invoice_id IS NOT NULL').all().map(document=>[document.id,document]));
+  const missingOriginals=new Set(),accountIssues=new Map();
+  for(const allocation of allocations){
+    const tx=transactionsById.get(allocation.transaction_id),id=allocation.invoice_id;
+    if(!tx?.original_verified)missingOriginals.add(id);
+    if(tx?.account_consent_issue&&!accountIssues.has(id))accountIssues.set(id,tx.account_consent_issue);
+  }
   const invoices=listInvoices(db,{referenceContext}).map(invoice=>{
-    const missingOriginal=allocations.some(a=>a.invoice_id===invoice.id&&!transactionsById.get(a.transaction_id)?.original_verified);
-    const accountIssue=allocations.filter(a=>a.invoice_id===invoice.id).map(a=>transactionsById.get(a.transaction_id)?.account_consent_issue).find(Boolean);
+    const missingOriginal=missingOriginals.has(invoice.id);
+    const accountIssue=accountIssues.get(invoice.id);
     const payment_evidence_issue=invoice.payment_evidence_issue||(missingOriginal?'Originalet för en registrerad betalningskoppling kan inte verifieras.':'')||accountIssue||'';
     const invoice_original_verified=invoiceOriginalIsVerified(invoice,invoiceDocuments.get(invoice.document_id));
     return {...invoice,invoice_original_verified,payment_evidence_issue,absence_verified:invoice.absence_verified&&!payment_evidence_issue,reconciliation_state:payment_evidence_issue?'unreconciled':invoice.reconciliation_state,status:payment_evidence_issue?'unreconciled':invoice.status};

@@ -42,3 +42,16 @@ test('q8 review: the real CSV import route preserves its MIME parameters and sup
   await call('/api/reconciliation','POST',{});
   assert.equal(db.prepare('SELECT COUNT(*) n FROM allocations').get().n,1);
 });
+
+test('unverified standalone import reports the same block before and during allocation',async()=>{
+  const csv='Datum;Belopp;Valuta;Betalare;OCR;Bankreferens\n2026-10-28;-3750,00;SEK;Testbolaget AB;000018;QA-X\n';
+  const request={name:'qa.csv',account:'QA-Konto',content_base64:Buffer.from(csv).toString('base64'),confirm:true};
+  assert.equal((await call('/api/import/commit','POST',request)).status,200);
+  const transaction=(await call('/api/bank-transactions')).body.items.find(t=>t.bank_reference==='QA-X');
+  const {allocation_issues}=(await call('/api/suggestions')).body;
+  assert.match(allocation_issues[transaction.id],/bankoriginal/);
+  const denied=await call('/api/allocations','POST',{transaction_id:transaction.id,invoice_id:'synthetic',amount_cents:375000,confirm:true});
+  assert.equal(denied.status,409);
+  assert.equal(denied.body.error,allocation_issues[transaction.id]);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM allocations WHERE transaction_id=?').get(transaction.id).n,0);
+});

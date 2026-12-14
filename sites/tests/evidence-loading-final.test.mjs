@@ -32,7 +32,7 @@ async function fixture(t,{component='evidence',props={}}={}){
   const ref=`globalThis[${JSON.stringify(key)}]`,react=data(`const f=${ref};export const useState=(...a)=>f.state(...a),useRef=(...a)=>f.ref(...a),useMemo=(...a)=>f.memo(...a),useEffect=(...a)=>f.effect(...a);`);
   const reconciliation=compiled('../lib/reconciliation.ts');
   const measured=data(`import {analyze as realAnalyze} from ${JSON.stringify(reconciliation)};export function analyze(state){${ref}.analyses++;return realAnalyze(state);}`);
-  const {default:Component}=await import(compiled(component==='messages'?'../components/customer-messages.tsx':'../components/invoice-evidence.tsx',{react,'@/lib/reconciliation':measured,'@/lib/payment-presentation':compiled('../lib/payment-presentation.ts')}));
+  const {default:Component}=await import(compiled(component==='messages'?'../components/customer-messages.tsx':'../components/invoice-evidence.tsx',{react,'@/components/company-workspace':data('export const useCompanyWorkspace=()=>({canWrite:true,canManageIntegrations:true});'),'@/lib/reconciliation':measured,'@/lib/payment-presentation':compiled('../lib/payment-presentation.ts')}));
   const originalRevoke=URL.revokeObjectURL;t.mock.method(URL,'revokeObjectURL',url=>{f.revoked.push(url);originalRevoke.call(URL,url);});
   t.mock.method(globalThis,'fetch',(path,options={})=>new Promise((resolve,reject)=>{f.requests.push({path,options,resolve,reject});}));
   f.commit=()=>{for(const effect of f.effects.splice(0))effect();};

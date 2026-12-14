@@ -19,13 +19,15 @@
     "quality:bridge": "node scripts/quality/run.mjs bridge",
     "quality:performance": "node scripts/quality/run.mjs performance",
     "quality:browser": "node scripts/quality/run.mjs browser",
+    "quality:e2e": "node --experimental-strip-types qa/browser/local-e2e.mjs",
     "doctor": "node scripts/doctor/index.mjs",
     "stop": "node scripts/stop/index.mjs",
     "build": "node scripts/start/build.mjs"
   },
   "dependencies": {
-    "@noble/hashes": "2.4.0",
     "@napi-rs/canvas": "0.1.80",
+    "@noble/hashes": "2.4.0",
+    "@tesseract.js-data/eng": "1.0.0",
     "@tesseract.js-data/swe": "1.0.0",
     "fflate": "0.8.3",
     "pdfjs-dist": "5.4.149",

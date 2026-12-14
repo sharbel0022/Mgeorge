@@ -1,0 +1,318 @@
+/* Shared between the local workspace and Sites. Existing layouts own their breakpoints. */
+html:root {
+  color-scheme:light;
+  --midnight:#0b1020;--blue:#2455d9;--cyan:#06b6d4;--violet:#7030ce;
+  --bg:#f3f6fc;--card:#fff;--ink:#121e39;--navy:var(--ink);--muted:#52627d;
+  --soft:#edf2fc;--line:#dce4f2;--border:var(--line);--edge:#8494ae;
+  --green:#007657;--red:#bd2641;--amber:#954c04;--focus:#2260ff;
+  --shadow:0 6px 24px -11px #152b5d24,0 1px 3px #294b7710;
+  --ease:cubic-bezier(.22,.76,.22,1);--spring:cubic-bezier(.2,1.26,.42,1);
+  --press:120ms;--hover:170ms;--drop:200ms;--pop:220ms;--page:250ms;--tilt:240ms;--chart:430ms;--theme:250ms;
+  background:var(--bg);color:var(--ink)
+}
+html:root[data-theme=dark] {
+  color-scheme:dark;--bg:var(--midnight);--card:#182235;--soft:#222f48;--ink:#f8faff;
+  --muted:#b7c5df;--line:#34435e;--edge:#8091b0;--blue:#94baff;--violet:#c3a6ff;
+  --green:#56dfb7;--red:#ff96a7;--amber:#ffca73;--focus:#63d8ff;
+  --shadow:0 8px 26px -14px #000b
+}
+html body {font-family:Inter,"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink);accent-color:var(--blue)}
+html :is(.app-shell .main-shell,.shell .content,.app-shell,.company-shell,.login-screen) {background:var(--bg);color:var(--ink)}
+html body :is(.topbar,.app-shell .topbar) {background:var(--card);border-bottom:1px solid var(--line);color:var(--ink)}
+html body :is(.topbar h1,.page-heading h1,.panel-heading h2,.panel h3,.panel h2,.modal h2,.app-shell .page-heading h1) {color:var(--ink);letter-spacing:-.03em}
+html body :is(.subtitle,.topbar .subtitle,.muted,.page-heading>div>p,.user-chip span,.panel-heading p,.panel small,.stat-sub,.app-shell .economy-status-line,.economy-row small,.app-shell .economy-loading,.panel td small,.panel th,.page-foot,.panel .muted) {color:var(--muted)}
+html body :is(.eyebrow,.app-shell .eyebrow,.text-button,.app-shell .text-button,.app-shell a.text-button) {color:var(--blue)}
+html body :is(.panel,.app-shell .panel,.modal,.login-card,.connection-card,.control-connections>button,.control-connection,.connection-setting,.control-progress,.economy-diagnostics,.mg-chart,.mg-latest,.company-card,.onboarding-card,.bank-connection-card,.gmail-card) {
+  color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)
+}
+html body :is(.sidebar,.app-shell .sidebar) {background:radial-gradient(ellipse at 0 0,#223873,transparent 52%),linear-gradient(170deg,#121c38,#0b1020);border-right:1px solid #293658;color:#fff}
+html body .sidebar :is(.brand,.brand strong,.brand small,.workspace strong,.text-button) {color:white}
+html body .sidebar .brand-logo i,html body .sidebar .brand-logo i:nth-child(2) {background:linear-gradient(35deg,#38ddf4,#7583ff)}
+html body .sidebar :is(.workspace,.workspace-tag) {color:#dae6ff;background:#ffffff0b;border-color:#909ddb44;border-radius:14px}
+html body .sidebar :is(.nav-label,.workspace span:not(.workspace-icon),.sidebar-bottom small,.workspace-tag span) {color:#bac9eb}
+html body .sidebar .nav-item {color:#d0dcf7;border-radius:11px;font-weight:500;gap:12px}
+html body .sidebar :is(.nav-item,.workspace):hover {background:#ffffff16;color:white}
+html body .sidebar .nav-item.active {color:white;background:linear-gradient(108deg,#2259d9,#6937d4);box-shadow:0 5px 16px -6px #2b52f9b3,inset 0 1px #ffffff38}
+html body .sidebar .nav-item svg {color:inherit}
+html body .sidebar .nav-item b {color:#182550;background:#d9e7ff}
+html body :is(.workspace-icon,.avatar,.loading-mark) {background:linear-gradient(130deg,#2259d9,#7537df);color:#fff;border-radius:12px}
+html body :is(.btn,.app-shell .btn,.outline,.icon-button,.account-button,.mg-appearance,.mg-preferences button) {background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:11px}
+html body :is(.btn,.app-shell .btn,.outline,.icon-button,.mg-appearance,.account-button,.mg-preferences button):enabled:hover {background:var(--soft);border-color:var(--blue);color:var(--blue)}
+html body :is(.primary,.btn.primary,.app-shell .btn.primary,.filter-tabs button.selected,.control-filter-tabs button.active,.workspace-subnav .active,.tabs button.active,.app-shell .workspace-subnav .active) {
+  background:linear-gradient(110deg,#2059dc,#6336d5);border-color:transparent;color:#fff;box-shadow:0 4px 10px -5px #2548da80
+}
+html body :is(.primary,.app-shell .btn.primary,.btn.primary,.workspace-subnav .active):hover:not(:disabled) {background:#2547b9;color:#fff;border-color:transparent}
+html body :is(.tag,.badge,.status,.pill,.private-badge,.status-badge) {--tone:var(--blue);background:color-mix(in srgb,var(--tone) 10%,var(--card))!important;color:var(--tone)!important;border-color:color-mix(in srgb,var(--tone) 26%,var(--card))!important}
+html body :is(.tag,.badge,.status,.pill,.status-badge):is(.paid,.success,.ok,.green,.positive,.matched),html body .private-badge {--tone:var(--green)}
+html body :is(.tag,.badge,.status,.pill,.status-badge):is(.unpaid,.partial,.review,.orange,.warning,.pending) {--tone:var(--amber)}
+html body :is(.tag,.badge,.status,.pill,.status-badge):is(.overdue,.error,.red,.danger) {--tone:var(--red)}
+html body :is(.tag,.badge,.status,.pill,.status-badge):is(.processing,.ai,.purple) {--tone:var(--violet)}
+html body :is(.positive,.success-text,.mg-in) {color:var(--green)!important}
+html body :is(.negative,.danger-text,.error-text) {color:var(--red)!important}
+html body :is(.mg-out,.ai-status svg) {color:var(--violet)}
+html body :is(.economy-notice,.app-shell .economy-notice,.economy-bank-notice,.control-accounting-note,.warning-box) {background:color-mix(in srgb,var(--amber) 7%,var(--card));border:1px solid color-mix(in srgb,var(--amber) 28%,var(--card));border-left:4px solid #f59e0b;color:var(--ink);border-radius:14px}
+html body .economy-bank-notice :is(p,strong) {color:var(--ink)}
+html body :is(.search-field,.app-shell .search-field,.search-box,select,textarea,input:not([type=checkbox],[type=radio],[type=hidden])) {color:var(--ink);background-color:var(--card);border-color:var(--edge);border-radius:10px}
+html body :is(input,textarea)::placeholder {color:var(--muted);opacity:1}
+html body :is(th,.panel th,.table-toolbar,.detail-grid>div,.filter-tabs,.app-shell .filter-tabs,.modal-footer) {background-color:var(--soft);border-color:var(--line)}
+html body :is(td,th,.panel-heading,.economy-row) {border-color:var(--line)}
+html body :is(.economy-row,.panel tbody tr,.control-task,.filter-tabs button:not(.selected)):hover {background:var(--soft)}
+html body :is(button:disabled,.app-shell .btn:disabled,.btn.primary:disabled) {cursor:not-allowed;opacity:1;color:var(--muted);background:var(--soft);border-color:var(--line);box-shadow:none}
+html body :focus-visible {outline:3px solid var(--focus)!important;outline-offset:3px;box-shadow:0 0 0 3px var(--card)}
+html body :is(.sidebar,.mg-banner) :focus-visible {outline-color:#65edff!important;box-shadow:0 0 0 3px #151e40}
+html body .mg-appearance {display:inline-grid;flex:none;place-items:center;min-height:40px;width:40px;padding:0;cursor:pointer}
+.mg-appearance::before {content:"";width:18px;height:18px;border:2px solid currentColor;border-radius:50%;background:linear-gradient(90deg,currentColor 50%,transparent 50%);transform:rotate(35deg)}
+html body .mg-fallback {position:fixed;inset:auto 16px 16px auto;box-shadow:var(--shadow);z-index:10}
+html body:has(.topbar .mg-appearance) .mg-fallback {display:none}
+html body dialog.mg-preferences {position:fixed;inset:0;margin:auto;padding:24px;width:min(385px,94vw);max-height:92dvh;background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:22px;box-shadow:0 24px 80px #040e3040}
+.mg-preferences::backdrop {background:#08133399;backdrop-filter:blur(3px)}
+.mg-preferences header,.mg-chart header {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.mg-preferences h2 {font-size:21px;font-weight:700;margin:0}
+.mg-preferences button {width:40px;height:40px;font-size:23px}
+.mg-preferences fieldset {margin:20px 0;padding:0;border:none}
+.mg-preferences legend,.mg-motion {font-size:14px;font-weight:650}
+.mg-preferences fieldset>div {display:flex;gap:5px;margin:9px 0}
+.mg-preferences fieldset label {flex:1;display:grid;justify-items:center;gap:8px;cursor:pointer;padding:14px 0;border-radius:12px;background:var(--soft);border:1px solid var(--line);font-size:14px}
+.mg-preferences fieldset label:has(:checked) {border-color:var(--blue);color:var(--blue)}
+.mg-preferences label input {width:18px;height:18px;min-height:0;margin:0}
+.mg-motion {display:flex;align-items:center;gap:10px;cursor:pointer}
+.mg-preferences p {margin:10px 0 0;line-height:1.55;color:var(--muted);font-size:13px}
+
+/* Overview. The illustration consists exclusively of non-interactive CSS layers. */
+html body .mg-banner {
+  display:flex;align-items:center;justify-content:space-between;position:relative;isolation:isolate;overflow:hidden;
+  padding:clamp(22px,2.4vw,36px);border:0;border-radius:22px;margin:0 0 20px;gap:14px;color:#fff;
+  background:radial-gradient(ellipse at 86% 130%,#2d99e6,transparent 46%),radial-gradient(ellipse at 100% -30%,#7948f2,transparent 48%),linear-gradient(112deg,#111c45,#203d96 63%,#3e51d9);
+  box-shadow:0 10px 24px -11px #1f46af55
+}
+.mg-banner::before,.mg-banner::after {position:absolute;content:"";width:590px;height:225px;border:1px solid #fff3;border-radius:50%;right:-128px;top:-8px;transform:rotate(-26deg);z-index:-1;pointer-events:none}
+.mg-banner::after {width:655px;height:300px;top:-36px;opacity:.5}
+html body .mg-banner>div:first-child {min-width:0;max-width:100%;overflow-wrap:anywhere}
+html body .mg-banner .economy-heading {display:flex;align-items:start;gap:16px;flex-direction:column;margin:0}
+html body .mg-banner :is(h1,h2,.economy-heading h1) {font-size:clamp(27px,2.6vw,38px);letter-spacing:-.04em;line-height:1.13;color:#fff;margin:3px 0 8px;font-weight:720}
+html body .mg-banner .eyebrow {color:#9fefff;margin:0 0 6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+html body .mg-banner :is(p,.economy-heading p,.control-main-action>span) {color:#e0e9ff;font-size:14px;margin:0;line-height:1.55}
+html body .mg-banner :is(.economy-safe-note,.control-main-action>span) {font-size:12px;line-height:1.5;gap:6px;display:flex;align-items:center}
+html body .mg-banner .economy-safe-note {margin:12px 0 0}
+html body .mg-banner .control-main-action {margin-top:16px;gap:14px}
+html body .mg-banner :is(.primary,.btn.primary,.control-run) {color:#122968;background:#fff;border:1px solid #ffffff99;box-shadow:0 5px 16px #091c4b33;font-size:14px;min-height:44px;padding:10px 16px;border-radius:12px;font-weight:650;max-width:100%;white-space:normal}
+html body .mg-banner :is(.primary,.btn.primary,.control-run):disabled {background:#d5e0fb;color:#41547c;box-shadow:none}
+html body .mg-banner :is(.primary,.btn.primary,.control-run):enabled:hover {background:#d8f6ff;color:#122968}
+.mg-art {width:clamp(210px,25vw,365px);height:160px;flex:none;position:relative;pointer-events:none;perspective:700px}
+.mg-art i {position:absolute;top:15px;left:calc(50% - 88px);width:176px;height:120px;border-radius:20px;box-shadow:inset 1px 2px 2px #ffffff94,0 16px 27px #10155052;transform:rotate(-18deg) rotateY(-27deg) rotateX(10deg) translateZ(-40px) translate(29px,32px);background:linear-gradient(135deg,#62e8ff,#1bbdde 65%,#258fd4)}
+.mg-art i:nth-child(2) {transform:rotate(-18deg) rotateY(-27deg) rotateX(10deg) translateZ(-15px) translate(15px,11px);background:linear-gradient(135deg,#e1c4ff,#a08aff 40%,#6539dc)}
+.mg-art i:nth-child(3) {transform:rotate(-18deg) rotateY(-27deg) rotateX(10deg) translateZ(12px) translate(-5px,-10px);background:linear-gradient(133deg,#fff,#e3f2ff 70%,#a5cafc)}
+.mg-art i:last-child::before {content:"";position:absolute;left:21px;top:20px;width:43px;height:9px;border-radius:9px;background:#4864e7;box-shadow:0 23px #b1c7ef,47px 23px #b1c7ef,0 42px #b1c7ef,47px 42px #b1c7ef,70px 42px #b1c7ef,0 73px #7f8afc}
+.mg-art i:last-child::after {content:"✓";position:absolute;right:-20px;bottom:-17px;width:66px;height:66px;color:white;font:700 38px/66px system-ui;text-align:center;border-radius:50%;background:linear-gradient(148deg,#3bdbc5,#008b91);box-shadow:inset 2px 3px 3px #befaf0,0 7px #066f96,0 14px 20px #13246c5e;transform:rotate(15deg)}
+html body :is(.economy-cards,.control-stats) {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:20px 0}
+html body :is(.economy-card,.control-stats .stat,.control-connections>button,.control-connection,.connection-setting,.document-ocr-status,.ai-status) {--accent:var(--blue);position:relative;isolation:isolate;transform-style:preserve-3d;perspective:900px;overflow:visible}
+html body :is(.economy-card,.control-stats .stat) {padding:18px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:10px;min-width:0;min-height:0;border:1px solid var(--line);border-radius:18px;background:var(--card);box-shadow:var(--shadow);text-align:left;overflow-wrap:anywhere;white-space:normal}
+html body :is(.economy-card,.control-stats .stat):first-child {--accent:var(--green)}
+html body :is(.economy-card,.control-stats .stat):nth-child(3) {--accent:var(--violet)}
+html body :is(.economy-card,.control-stats .stat):nth-child(4) {--accent:var(--amber)}
+html body :is(.economy-card,.control-stats .stat):enabled:hover {background:var(--card);border-color:color-mix(in srgb,var(--accent) 45%,var(--line));box-shadow:0 10px 25px -12px color-mix(in srgb,var(--accent) 40%,transparent)}
+html body :is(.economy-card,.control-stats .stat,.control-connections>button,.control-connection,.connection-setting,.document-ocr-status,.ai-status)::before {
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
+  background:radial-gradient(at var(--mg-u,90%) var(--mg-v,0%),color-mix(in srgb,var(--accent) 12%,transparent),transparent 74%);
+  transform:perspective(800px) rotateX(var(--mg-x,0deg)) rotateY(var(--mg-y,0deg)) translateZ(0);
+  transition:transform var(--tilt) var(--spring),box-shadow var(--tilt) var(--ease)
+}
+html body [data-tilt=active]::before {box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 25%,transparent),0 12px 23px -14px #18449755;transform:perspective(800px) rotateX(var(--mg-x)) rotateY(var(--mg-y)) translateZ(9px)}
+html body :is(.economy-card>svg,.control-stats .orb) {width:38px;height:38px;display:grid;place-items:center;box-sizing:border-box;color:var(--accent);border-radius:12px;background:color-mix(in srgb,var(--accent) 12%,var(--card));padding:8px;pointer-events:none;transition:transform var(--tilt) var(--spring)}
+html body [data-tilt=active] :is(.orb,svg:first-child) {transform:rotateX(var(--mg-x)) rotateY(var(--mg-y)) translateZ(17px)}
+html body .control-stats .stat>svg {position:absolute;right:16px;top:26px;color:var(--muted)}
+html body .control-stats .stat>div {display:grid;gap:10px;width:100%;min-width:0}
+html body :is(.control-stats .stat-label,.app-shell .economy-card>span) {font-size:13px;font-weight:600;line-height:1.4;color:var(--muted);margin:0;white-space:normal}
+html body :is(.control-stats .stat-value,.app-shell .economy-card>strong) {font-size:clamp(21px,1.8vw,30px);letter-spacing:-.04em;font-weight:720;line-height:1.14;color:var(--ink);font-variant-numeric:tabular-nums;margin:0;white-space:normal;overflow-wrap:anywhere}
+html body :is(.control-stats .stat-sub,.app-shell .economy-card>small) {font-size:12px;color:var(--muted);line-height:1.55;white-space:normal;margin:0}
+html body .economy-status-line {flex-wrap:wrap;gap:10px}
+html body .mg-summary {font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.mg-flow {display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);margin:20px 0;gap:18px}
+.mg-flow section {padding:20px;min-width:0}
+.mg-flow h2 {font-size:17px;font-weight:680;line-height:1.35;letter-spacing:-.03em;color:var(--ink);margin:0}
+.mg-period,.mg-sum {display:flex;flex-wrap:wrap;gap:8px;max-width:100%}
+.mg-period :is(input,select) {border:1px solid var(--edge);min-height:38px;font-size:13px;padding:6px 9px;width:auto;min-width:0;max-width:100%;font-family:inherit}
+.mg-period input {width:155px}
+.mg-sum {margin:16px 0 12px;gap:10px 22px;font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}
+.mg-bars {display:flex;gap:3px;overflow-x:auto;background:repeating-linear-gradient(to top,transparent 0 30px,var(--line) 30px 31px)}
+.mg-group {flex:1;text-align:center;min-width:32px}
+.mg-bar {display:flex;justify-content:center;align-items:end;gap:3px;width:100%;height:118px;background:transparent;border:0;padding:0 4px;border-radius:8px;cursor:pointer}
+.mg-bar:hover,.mg-bar[aria-pressed=true] {background:color-mix(in srgb,var(--blue) 10%,transparent)}
+html .mg-bar:focus-visible {outline-offset:-3px}
+.mg-bar i {width:32%;max-width:26px;height:var(--level);border-radius:6px 6px 0 0;background:linear-gradient(#00bda9,#007763);transform-origin:center bottom}
+.mg-bar .mg-out {background:linear-gradient(#a578ff,#6238d2)}
+.mg-bar .mg-nonzero {min-height:2px}
+.mg-group small,.mg-entry small,.mg-caption,.mg-muted,.mg-no-data {display:block;font-size:12px;color:var(--muted);margin:6px 0;line-height:1.5}
+.mg-group small {background:var(--card)}
+.mg-point {display:block;margin:10px 0;font-size:13px;font-weight:650;overflow-wrap:anywhere}
+.mg-entry {display:flex;align-items:center;gap:10px;padding:11px 0;font-size:13px;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+.mg-entry:last-child {border:0;padding-bottom:0}
+.mg-entry small {margin:3px 0 0}
+.mg-entry>span {border-radius:50%;background:var(--soft);width:32px;line-height:32px;flex:none;text-align:center;font-size:18px}
+.mg-entry>strong {margin-left:auto;text-align:right;font-variant-numeric:tabular-nums}
+.mg-no-data,.mg-muted {margin:20px 0;font-size:14px}
+
+/* Hard-coded surfaces in the older adapters need explicit night palettes. */
+html[data-theme=dark] body :is(.panel,.btn,.table-toolbar,.tabs,.modal,.panel-heading,.search-field,.modal-header,.modal-body,.drawer,.dialog,.modal-card,.account-button,.login-card,.login-page,.login-form,.user-chip,.toast,.notice,.sidebar-bottom,.filter-tabs,.company-switcher,.workspace-subnav a:not(.active),.secondary-actions,.economy-row,.economy-loading,.control-task,.control-step,.control-empty,.control-queue,.control-details,.control-tasks,.step-card,.bank-evidence,.bank-view,.review-card,.status-box,.card,.settings-card,.connection-strip,.document-card,.document-overview,.company-workspace,.gmail-workspace section,.gmail-status,.customer-message-card,.bank-connection-page section,.bankgiro-source,.command-menu,.search-results,.upload-drop,.empty-state,.dropzone,[role=listbox],[role=menu],tbody,tr,td,details,summary) {
+  background-color:var(--card);border-color:var(--line);color:var(--ink)
+}
+html[data-theme=dark] body :is(.sidebar-bottom,.search-field input) {background:transparent}
+html[data-theme=dark] body :is(.table-toolbar,.filter-tabs,th,.panel th,.modal-footer,.detail-grid div,.form-section,.economy-row:hover,.panel tbody tr:hover td,.app-shell .search-field,.control-connections>button:hover,.control-task:hover) {background:var(--soft);border-color:var(--line)}
+html[data-theme=dark] body :is(h1,h2,h3,h4,label,dt,dd,strong,b,.amount,.amount-cell,.table-title,.row-title,.user-chip,.user-chip strong,.control-task strong,.filter-tabs button:not(.selected),.modal-title,.app-shell .panel strong,.app-shell .panel h2,.panel td strong,.panel td button:not(.primary),.app-shell .panel label,.modal label,.app-shell .modal h2,select,textarea,input) {color:var(--ink)}
+html[data-theme=dark] body :is(p,small,.hint,.muted,.note,.subtitle,.panel p,.panel small,.panel td small,.app-shell .page-heading>div>p,.app-shell .economy-row small,.control-connections small,.control-connections span,.empty,.help,.form-hint,.empty-state p,.app-shell th,.app-shell td small,.app-shell .user-chip span,.app-shell .economy-card>span,.app-shell .economy-card>small) {color:var(--muted)}
+html[data-theme=dark] body :is(a:not([class]),.text-button,.link-button,.link,.app-shell .text-button,.app-shell .panel td button.text-button) {color:var(--blue)}
+html[data-theme=dark] body :is(.primary,.btn.primary,.selected,.app-shell .btn.primary):not(:disabled) {color:white}
+html[data-theme=dark] body .mg-banner :is(h1,h2,p) {color:white}
+html[data-theme=dark] body .mg-banner .primary:enabled {color:#122968}
+html[data-theme=dark] body .mg-banner .primary:disabled {color:#33446d}
+@keyframes mg-enter {from{opacity:.68;transform:translateY(5px)}to{opacity:1;transform:none}}
+@keyframes mg-open {from{opacity:.55;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes mg-grow {from{transform:scaleY(.04)}to{transform:scaleY(1)}}
+@keyframes mg-value {from{opacity:.55}to{opacity:1}}
+@media (prefers-reduced-motion:no-preference) {
+  html[data-motion=on] :is(button,a,summary,.btn,.nav-item,input,textarea,select,.panel,.topbar,.mg-preferences,.mg-preferences label,body,.content,.main-shell) {
+    transition:background-color var(--theme),box-shadow var(--hover),scale var(--press) var(--ease)
+  }
+  html[data-motion=on] :is(button,a,summary):active:not(:disabled,.economy-card,.stat) {scale:.98}
+  html[data-motion=on] :is(.economy-overview,.page-heading,main>.panel:first-child,.control-hero,.gmail-workspace,.customer-messages-page,.workspace-subnav) {animation:mg-enter var(--page) var(--ease)}
+  html[data-motion=on] :is(.mg-preferences[open],.modal,.modal-card,.notice:not([hidden]),.toast) {animation:mg-open var(--pop) var(--ease)}
+  html[data-motion=on] :is(details[open]>:not(summary),[role=listbox],[role=menu],.filter-tabs button.selected,.nav-item.active,.control-step,.control-empty,.loading-mark,.economy-loading,.empty-state,.control-progress,.economy-notice,.document-ocr-status,.mg-entry) {animation:mg-enter var(--drop) var(--ease)}
+  html[data-motion=on] :is(.economy-card>strong,.stat-value,.mg-point,.mg-no-data) {animation:mg-value var(--page) var(--ease)}
+  html[data-motion=on] .mg-bar .mg-nonzero {animation:mg-grow var(--chart) var(--ease)}
+}
+html[data-motion=off] *,html[data-motion=off] *::before,html[data-motion=off] *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+@media (max-width:1180px) {
+  html body :is(.economy-cards,.control-stats) {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .mg-flow {grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:910px) {.mg-art {display:none}}
+@media (max-width:760px) {
+  html body .mg-banner {padding:22px;border-radius:18px}
+  html body :is(.economy-card,.control-stats .stat) {padding:15px;gap:8px}
+  .mg-flow section {padding:16px}
+  html body :is(.top-actions,.topbar-right) {gap:4px}
+  html body .mg-appearance {width:36px;min-height:38px}
+  html body .mg-banner .control-main-action {align-items:start;flex-wrap:wrap}
+}
+@media (max-width:540px) {
+  html body :is(.economy-cards,.control-stats) {grid-template-columns:1fr;gap:10px;margin:14px 0}
+  html body :is(.economy-card,.control-stats .stat) {padding-left:61px}
+  html body :is(.economy-card>svg,.control-stats .orb) {position:absolute;left:13px;top:15px}
+  html body .control-stats .stat>svg {top:14px;right:9px}
+  .mg-period {width:100%}
+  .mg-period select,.mg-period input {flex:auto}
+  .mg-flow {gap:14px;margin:14px 0}
+  html body .mg-banner {padding:18px}
+}
+@media (forced-colors:active) {
+  .mg-bar i,.mg-appearance::before {background:CanvasText;forced-color-adjust:none}
+  .mg-bar i.mg-out {background:LinkText}
+  .mg-art {display:none}
+}
+
+/* Presentation shared by the company switcher and the two sets of work lists. */
+html body .company-context-bar {color:var(--ink);background:var(--card);border-color:var(--line)}
+html body .company-context-role {color:var(--blue);background:var(--soft);border-color:var(--line);border-radius:8px;font-weight:600}
+@media(min-width:1101px) {.company-context-bar:has(~ .app-shell) {margin-left:244px}}
+@media(min-width:761px) and (max-width:1100px) {.company-context-bar:has(~ .app-shell) {margin-left:204px}}
+html body .sidebar .sidebar-bottom {background:transparent}
+html body .sidebar :is(.sidebar-help,.sidebar-help strong,.sidebar-help a,.sidebar-help p,.user-chip,.user-chip strong,.user-chip span,.workspace-tag svg) {color:#cedaf6}
+html body .sidebar .sidebar-help a {color:#8ee9ff}
+html body .sidebar .sidebar-help {padding:14px;background:#ffffff0a;border-radius:14px;border:1px solid #ffffff1a}
+html body .sidebar .user-chip {border-color:#ffffff21}
+html body .sidebar .nav-item.active::before {background:#6de8fc}
+html body .shell .topbar {margin-bottom:20px}
+html body .mg-banner .eyebrow.eyebrow {color:#9fefff}
+html body .mg-banner .economy-safe-note.economy-safe-note {margin:12px 0 0}
+html body .mg-banner button.primary.control-button:enabled,html body .mg-banner button.btn.primary.payment-control-button:enabled {background:white;color:#112964!important}
+html body .mg-banner button.primary.control-button:enabled:hover,html body .mg-banner button.btn.primary.payment-control-button:enabled:hover {background:#c9f3ff;color:#112964}
+html body .stat-grid.control-stats button.stat {display:flex;flex-direction:column;align-items:flex-start}
+html body :is(.stat:not(.control-stats .stat),.hero,.filters,.control-filter-tabs,.bank-summary>div,.bank-report-availability,.import-card,.import-card-bottom,.bank-card,.connection-account,.bank-choice,.guide-panel,.side-panel,.bank-status,.workspace-search-results,.workspace-search-results button,.control-evidence,.control-note-icon,.control-hero-note,.control-mail-preview,.bank-inline-error,.info-note,.inline-notice,.instruction-grid>div,.format-chips span,.soft-button,.invoice-quick-filters,.bank-transaction,.detail-card,.invoice-summary,.payment-evidence,.bank-account,.bank-payment-row) {background:var(--card);border-color:var(--line);color:var(--ink)}
+html body :is(.stat:not(.control-stats .stat),.hero,.filters,.bank-summary>div,.bank-report-availability,.import-card,.bank-card,.connection-account,.guide-panel,.side-panel,.bank-status) {box-shadow:var(--shadow);border-radius:15px}
+html body :is(.control-tabs button,.guide-panel summary,.divider,.stat-grid .stat-label,.caption,.control-big-number,.control-connection small,.bank-eyebrow,.app-shell footer span,.app-shell .field>span,.app-shell .check-field,.app-shell .body-description,.app-shell .panel .body-description,.app-shell .inline-notice span,.panel-empty,.app-shell .panel-empty,.app-shell .panel .subtle,.app-shell .panel .footnote,.app-shell .panel .format-chips span,.app-shell .panel .import-card p,.app-shell .panel .instruction-grid p,.check-field,.bank-fine-print,.hero-note,.bank-connected-label,.app-shell .panel [id=invoice-filter-count],.app-shell .company-context-bar small,.app-shell article.import-card p,article.import-card p,.control-filter-tabs button:not(.active),.connection-account summary,.panel summary) {color:var(--muted)}
+html body .control-tabs button {font-size:13px;font-weight:600;min-height:40px;border-radius:10px}
+html body :is(.control-tabs button.active,.control-filter-tabs button.active) {background:#2455d9;color:#fff!important}
+html body :is(.control-tabs button:not(.active):hover,.soft-button:hover,.workspace-search-results button:hover) {background:var(--soft);color:var(--blue)}
+html body :is(.check-label,.check-field) input[type=checkbox] {width:24px;height:24px;min-width:24px}
+html body :is(.bank-sync-time small,.bank-summary small) {display:block;font-size:12px;font-weight:400;color:var(--muted);margin:7px 0 0}
+html body :is(.panel p a,.panel .instruction-grid a,.body-description a,.panel .inline-notice a,.settings-panel a,.app-shell .panel .instruction-grid a) {color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+html body :is(.info-note,.bank-inline-error,.inline-notice) {background:var(--soft);color:var(--ink);border-left:3px solid var(--blue)}
+html body :is(.bank-inline-error,.info-note.warning) {border-left-color:var(--amber)}
+html body :is(.hero h2,.bank-summary dd,.bank-summary dt,.stat-grid .stat .stat-value,.control-connection strong,.app-shell .bank-report-availability h2,.control-big-number,.bank-card h2,.company-access-status,.content .guide-panel h2) {color:var(--ink)}
+html body :is(.step-number,.stat-grid:not(.control-stats) .orb,.empty-icon,.bank-hero-icon,.format-chips span) {background:var(--soft);color:var(--blue)}
+html body :is(.control-connection,.control-connections>button) {min-height:64px}
+html body .control-connection {font-size:13px}
+@media(max-width:540px) {
+  html body .stat-grid.control-stats button.stat {padding:15px 15px 15px 61px}
+  html body .stat-grid.control-stats button.stat .orb {position:absolute;left:13px;top:15px}
+  html body .shell .topbar {margin-bottom:14px}
+}
+
+html body :is(.onboarding-shell,.onboarding-shell h1,.onboarding-shell h2,.onboarding-eyebrow,.onboarding-shell button,.onboarding-shell li,.onboarding-muted,.onboarding-notice) {font-family:inherit;color:var(--ink)}
+html body :is(.onboarding-section,.onboarding-shell button,.onboarding-badge,.onboarding-notice,.onboarding-shell fieldset,.onboarding-shell .bank-summary>div) {background:var(--card);border-color:var(--line);border-radius:14px;color:var(--ink)}
+html body .onboarding-notice {background:var(--soft);border-left:3px solid var(--blue)}
+html body .onboarding-shell .onboarding-error {background:var(--card);border-color:var(--line);border-left-color:var(--red)}
+html body .onboarding-shell .onboarding-error > p {color:var(--ink)}
+html body .onboarding-shell .onboarding-primary {background:#2356da;color:#fff}
+html body .onboarding-shell button:hover:not(:disabled) {background:var(--soft);color:var(--blue)}
+html body .onboarding-shell .onboarding-primary:hover:not(:disabled) {background:#1b43ac;color:white}
+html body .onboarding-shell li span {color:var(--muted)}
+html body .mg-banner>.economy-safe-note,html body .mg-banner .economy-safe-note {color:#ebf3ff}
+html body :is(.control-connections>button,.control-connection,.document-ocr-status,.ai-status,.bank-card,.import-card,.connection-account) {position:relative;isolation:isolate;perspective:850px;transform-style:preserve-3d}
+html body :is(.bank-card,.import-card,.connection-account)::before {content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;z-index:-1;background:radial-gradient(at var(--mg-u,95%) var(--mg-v,0%),#3b83ef16,transparent 58%);transform:perspective(850px) rotateX(var(--mg-x,0deg)) rotateY(var(--mg-y,0deg)) translateZ(4px);transition:transform var(--tilt) var(--spring)}
+html body .control-connections>button[data-tilt=active]::before,html body .control-stats .stat[data-tilt=active]::before {transform:perspective(800px) rotateX(var(--mg-x)) rotateY(var(--mg-y)) translateZ(9px)}
+html body .mg-banner {margin-bottom:20px}
+html body .control-stats {margin:20px 0}
+html body :is(.connection-strip,.bank-status,.connection-account,.bank-choice,.guide-panel,.side-panel,.bank-card,.panel,.settings-card) summary {color:var(--blue)}
+html body .app-shell .control-filter-tabs button:not(.active,[aria-pressed=true]) {color:var(--muted)}
+html body .app-shell .control-filter-tabs button[aria-pressed=true] {background:#2455d9;color:white}
+html body :is(.form-panel,.mg-preferences,.modal,.modal-card,.login-card,.login-form,.dialog,.panel) :is(input,textarea,select):focus {border-color:var(--blue)}
+
+html body .supplier-summary .stat .stat-label {color:var(--muted)}
+html body .company-access-status {margin-block:0;padding-block:12vh}
+html body .economy-overview .economy-notice:has(+.economy-bank-notice) {margin:16px 0}
+html body .app-shell .economy-overview .economy-cards[aria-busy=true]+.economy-notice {display:grid;align-content:center;min-height:145px;background:var(--card);border-color:var(--line)}
+html body :is(.banner,.demo-banner,.app-shell .banner,.overview-facts>div,.control-hint,.control-run,.control-run-title,.bank-payment-card,.bank-payment-facts>div,.bank-table-card,.dialog-footer,.modal-head,.modal-foot,.invoice-evidence,.invoice-detail,.document-preview,.control-invoice-totals>div,.control-invoice-grid>section) {background:var(--card);border-color:var(--line);color:var(--ink)}
+html body .banner :is(small,strong) {color:var(--ink)}
+html body .heading-wrap {min-width:0;overflow-wrap:anywhere}
+@media(min-width:741px) and (max-width:980px) {
+  html body .shell .top-actions {gap:5px}
+  html body .topbar .heading-wrap h1 {font-size:clamp(20px,2.7vw,26px)}
+}
+
+html body :is(.stat,.stat-card,.control-connection,.economy-card,.control-connections>button,.import-card,.bank-card,.connection-account):hover {transform:none}
+html[data-motion=off] body :is(.stat,.economy-card,.control-connection,.control-connections>button,.import-card,.bank-card,.connection-account,.ai-status,.connection-setting,.document-ocr-status) {perspective:none;transform-style:flat}
+html[data-motion=off] body :is(.stat,.economy-card,.control-connection,.control-connections>button,.import-card,.bank-card,.connection-account,.ai-status,.connection-setting,.document-ocr-status)::before {transform:none}
+html body button[aria-disabled=true] {cursor:not-allowed;background:var(--soft);color:var(--muted)}
+
+/* Loaded rows, attachments and invoice dialogs. */
+html body .shell .control-accounting-note {margin:12px 0 22px;padding:12px 16px;font-size:13px;line-height:1.55}
+html body .shell .control-hint {background:transparent;font-size:13px;line-height:1.6;color:var(--muted)}
+html body .shell .control-progress {padding:14px 18px;margin:12px 0}
+html body .shell .control-progress .control-hint {margin:0}
+html body .shell .control-connection .connection-dot {background:var(--amber)}
+html body .shell .control-connection .connection-dot.ok {background:var(--green)}
+html body .shell .control-connection small {font-size:12px}
+@media(min-width:1370px) {
+  html body .shell .control-connections {grid-template-columns:repeat(3,minmax(0,1fr))}
+  html body .shell .control-connection {flex-wrap:wrap;justify-content:start;gap:6px 10px;padding:16px}
+  html body .shell .control-connection small {flex-basis:90%;margin:0}
+}
+html:root body :is(.app-shell .search-field,.modal,.field,.search-field,form) :is(input,textarea)::placeholder {color:var(--muted);opacity:1}
+html body .modal .modal-shell>header,html body [role=dialog] header,html body .list-pagination {background:var(--card);border-color:var(--line);color:var(--ink)}
+html body :is(.modal .amount-summary,.modal .amount-summary>div,.list-pagination-controls,.modal .settlement-list>div) {border-color:var(--line)}
+html body :is(.amount-summary .balance-highlight,.segmented,.modal .upload-zone,.audit-list pre,.audit-list .audit-dot,.control-invoice-totals>div,.modal .payment-history li) {background:var(--soft);border-color:var(--line);color:var(--ink)}
+html body :is(.modal .upload-zone,.modal .upload-zone:focus-within) {border-color:var(--edge)}
+html body .modal .upload-zone:focus-within {outline:3px solid var(--focus)}
+html body :is(.modal .settlement-list strong,.modal .upload-zone strong,.modal .amount-summary strong,.modal .control-invoice-totals strong,.history-event strong,.audit-list strong,.payment-history strong) {color:var(--ink)}
+html:root body :is(.modal .settlement-list small,.modal .amount-summary span,.modal .upload-zone>span:last-of-type,.control-invoice-totals span,.panel .history-event>div,.history-event code,.panel .audit-list small,.app-shell .bank-reference-label,.app-shell .bank-reference-note,.app-shell .bank-next-check,.app-shell .cell-note,.app-shell .list-pagination-count,.modal .segmented button:not(.selected)) {color:var(--muted);font-size:12px;line-height:1.55}
+html body .modal .segmented .selected {background:#2455d9;color:#fff;border-color:#2455d9;font-size:12px}
+html body .modal .upload-zone:hover {background:var(--soft);border-color:var(--blue)}
+html body .modal .settlement-list .reversed {opacity:1}
+html body .bank-payment-card :is(.bank-reference-label,.bank-reference-note,.bank-next-check,.cell-note) {color:var(--muted)}
+html body .sidebar .sidebar-bottom {background-color:transparent!important}
+html body .onboarding-shell .onboarding-steps [aria-current=step],html body .onboarding-shell .onboarding-steps [aria-current=step] span {color:var(--blue);border-color:var(--blue)}
+html body #onboarding-content:focus-visible {outline-offset:4px}

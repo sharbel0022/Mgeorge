@@ -242,7 +242,10 @@ export default function BankOnboarding({ legacy }: { legacy?: ReactNode }) {
   if (mode === 'legacy') return <><div className="onboarding-legacy-note" role="note"><strong>Din befintliga bankanslutning</strong><p>Företagsregistrering och växling mellan företag är ännu inte tillgängliga i den här installationen. Den befintliga arbetsytans bankanslutning visas nedan.</p><button type="button" onClick={() => void load()}>Kontrollera tillgänglighet igen</button></div>{legacy}</>;
   const company = directory?.companies.find(item => item.id === companyId);
   return <section className="onboarding-shell" aria-labelledby="onboarding-title">
-    <a href="#onboarding-content" className="skip-link">Hoppa till bankanslutningen</a>
+    {mode==='ready'&&directory&&<a href="#onboarding-content" className="skip-link" onClick={event=>{
+      const content=document.getElementById('onboarding-content');
+      if(content){event.preventDefault();content.focus();}
+    }}>Hoppa till bankanslutningen</a>}
     <header className="onboarding-header"><span className="onboarding-eyebrow">MG FAKTURAKOLL</span><h1 id="onboarding-title">Ditt företag. Din bank. En översikt.</h1><p>Anslut företagets bank och se vilka betalningar som kan verifieras.</p><span className="onboarding-badge">Endast läsåtkomst</span></header>
     {mode === 'loading' && <div className="onboarding-card" role="status" aria-busy="true">Läser dina företag…</div>}
     {mode === 'signin' && <div className="onboarding-card"><h2>Logga in för att fortsätta</h2><p>Efter inloggning kan du skapa eller välja företag och ansluta dess bank.</p><a className="onboarding-primary" href="/signin-with-chatgpt?return_to=%2Fbank" target="_top">Logga in och fortsätt</a></div>}

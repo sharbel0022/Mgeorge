@@ -154,6 +154,7 @@ export async function enrichInvoiceForReview({baseline,owner,documentId,sha256,m
  if(policy.status==='disabled')return baseline;
  if(policy.status!=='enabled')return note(baseline,policy.code,'blocked');
  if(baseline?.level==='green')return baseline; // hybrid: already-readable originals incur no AI cost
+ if(baseline?.classification?.exclude_from_invoice_queue===true)return note(baseline,'NON_INVOICE_EXCLUDED','skipped'); // never spend AI budget or send payroll/terms/confirmations/reminders
  if(typeof documentId!=='string'||!documentId||typeof sha256!=='string'||!/^[a-f0-9]{64}$/.test(sha256)||!store||typeof loadOriginal!=='function')return note(baseline,'AI_CONTEXT_INVALID','blocked');
  await authorize();
  const companyRole=baseline.fields?.direction?.value==='customer'?'supplier':'recipient';

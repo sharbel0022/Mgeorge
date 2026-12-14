@@ -69,5 +69,6 @@ export function economySummary(state, at = new Intl.DateTimeFormat('sv-SE', {tim
     remaining_cents:remaining,overdue_cents:overdue,payable_due_cents:payable,payable_overdue_cents:payableOverdue,payable_due_count:payableCount,payable_missing_due_count:payableMissingDue,
     unreconciled_cents:unreconciled,unreviewed_count:unreviewed,unverified_allocation_count:unverifiedAllocations,
     missing_specification_count:missing.length,missing_specification_cents:missingAmount,unlinked_specification_count:unsupported.length,
+    received_month_transaction_ids:[...new Set([...recentMap.values()].filter(row=>row.date.slice(0,7)===month).map(row=>row.transaction_id))],
     recent_payments:[...recentMap.values()].sort((a,b)=>b.date.localeCompare(a.date)||a.number.localeCompare(b.number)).slice(0,8)};
 }

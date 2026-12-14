@@ -28,7 +28,7 @@ async function fixture(t,{stored=null,processing=null,pending=0,connected=false,
   f.schedule=()=>{if(f.closed||f.scheduled)return;f.scheduled=true;queueMicrotask(()=>{f.scheduled=false;f.render();});};
   const ref=`globalThis[${JSON.stringify(key)}]`,react=data(`const f=${ref};export const useState=(...a)=>f.state(...a),useRef=(...a)=>f.ref(...a),useEffect=(...a)=>f.effect(...a);`);
   const module=await import(compiled('../components/gmail-workspace.tsx',{
-    react,'@/lib/document-triage.js':file('../lib/document-triage.js'),'@/lib/invoice-fields.js':fieldsUrl,
+    react,'@/components/company-workspace':data('export const useCompanyWorkspace=()=>({canWrite:true,canManageIntegrations:true});'),'@/lib/document-triage.js':file('../lib/document-triage.js'),'@/lib/invoice-fields.js':fieldsUrl,
     '@/lib/imports':data(`export async function readInvoiceFile(){return ${JSON.stringify(parsed)};}`),
     '@/lib/local-ocr':data("export async function pdfPreview(file){return file;}"),
     './document-ocr-status':compiled('../components/document-ocr-status.tsx'),
