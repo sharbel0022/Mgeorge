@@ -35,7 +35,9 @@ function fixture(tag){
 function call(path,{cookie,method='GET',body,headers={}}={}){
  return new Promise((resolve,reject)=>{
   const content=body===undefined?undefined:JSON.stringify(body);
-  const req=request(base+path,{method,headers:{Host:'read.example.test',...(cookie?{Cookie:cookie}:{}),...(content?{'Content-Type':'application/json',Origin:process.env.APP_ORIGIN}:{}),...headers}},res=>{
+  // Synchronous company setup can outlast the previous test's idle connection.
+  // Keep the HTTP assertions independent without retrying any request.
+  const req=request(base+path,{agent:false,method,headers:{Host:'read.example.test',...(cookie?{Cookie:cookie}:{}),...(content?{'Content-Type':'application/json',Origin:process.env.APP_ORIGIN}:{}),...headers}},res=>{
    const chunks=[];res.on('data',chunk=>chunks.push(chunk));res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body:JSON.parse(Buffer.concat(chunks))}));
   });req.on('error',reject);req.end(content);
  });
