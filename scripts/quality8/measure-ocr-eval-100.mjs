@@ -21,7 +21,7 @@ import {interpretInvoice as currentNodeParse,runDocumentProcess as currentRunDoc
 const dataMod=src=>'data:text/javascript;base64,'+Buffer.from(src).toString('base64');
 const domainJs=dataMod(stripTypeScriptTypes(readFileSync(new URL('../../sites/lib/domain.ts',import.meta.url),'utf8'),{mode:'transform'}).replace(/(['"])(\.\/[^'"]+)\1/g,(_,q,n)=>JSON.stringify(new URL('../../sites/lib/'+n.slice(2),import.meta.url).href)));
 const sitesFieldsUrl=dataMod(readFileSync(new URL('../../sites/lib/invoice-fields.js',import.meta.url),'utf8').replace(/(['"])(\.\/[^'"]+)\1/g,(_,q,n)=>JSON.stringify(n==='./domain'?domainJs:new URL('../../sites/lib/'+n.slice(2),import.meta.url).href)));
-const {interpretInvoice:currentSitesParse}=await import(sitesFieldsUrl);
+export const {interpretInvoice:currentSitesParse}=await import(sitesFieldsUrl);
 
 export const CORPUS_VERSION='mgeorge-frozen-eval-100-2026-12-14-v1';
 const BASELINE_COMMIT='a8234a2815e6148a93f28399b1d62a4d2c984355';
@@ -60,7 +60,7 @@ function fmtAmount(cents,{dot=false,space=true}={}){
   const grouped=space?whole.replace(/\B(?=(\d{3})+(?!\d))/g,' '):whole;
   return (neg?'-':'')+(dot?`${grouped.replace(/ /g,',')}.${dec}`:`${grouped},${dec}`);
 }
-function buildNativePdf(pages){
+export function buildNativePdf(pages){
   const objects=['<< /Type /Catalog /Pages 2 0 R >>'];
   const pageRefs=[];
   const fontId=3+pages.length*2;
@@ -82,7 +82,7 @@ function buildNativePdf(pages){
   out+=`trailer\n<< /Size ${objects.length+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return Buffer.from(out,'latin1');
 }
-function buildRasterPdf(canvases){
+export function buildRasterPdf(canvases){
   const parts=['%PDF-1.4\n'],offsets=[],kids=[],nPages=canvases.length;
   const add=obj=>{offsets.push(parts.reduce((s,p)=>s+p.length,0));parts.push(Buffer.from(`${offsets.length} 0 obj\n`),obj,Buffer.from('\nendobj\n'));return offsets.length;};
   add(Buffer.from('<< /Type /Catalog /Pages 2 0 R >>'));
@@ -121,7 +121,7 @@ function buildRasterPdf(canvases){
   return Buffer.concat(chunks);
 }
 
-function renderCanvas(lines,opts={}){
+export function renderCanvas(lines,opts={}){
   const {width=1240,height=1754,fontSize=28,lineHeight=52,marginX=70,marginY=85,fontFamily='DejaVu Sans',bg='#ffffff',ink='#111111',rotateDeg=0,skewDeg=0,shadow=false,noise=0,seed=1,columns=null,pixelate=0}=opts;
   const base=createCanvas(width,height),ctx=base.getContext('2d');
   ctx.fillStyle=bg;ctx.fillRect(0,0,width,height);
@@ -398,7 +398,7 @@ function percentile(nums,p){
   return s[Math.min(s.length-1,Math.floor(s.length*p))];
 }
 
-async function runArm(label,cases,{runDoc,parse,sitesParse=null,concurrency=2}){
+export async function runArm(label,cases,{runDoc,parse,sitesParse=null,concurrency=2,register=null}){
   const results=new Array(cases.length);
   let cursor=0,sitesParityMismatches=0;
   const worker=async()=>{
@@ -429,7 +429,8 @@ async function runArm(label,cases,{runDoc,parse,sitesParse=null,concurrency=2}){
         actual:Object.fromEntries(mFields.map(f=>[f.name,f.actual])),
         level:ext.level,requireReview:sample.requireReview,durationMs:ms,error:proc.error?'proc':null,
       });
-      results[idx]={id:sample.id,family:sample.family,subset:sample.subset,method:proc.method||'error',level:ext.level,ms,rowAll,rowMand,wrong:rowAll.fields.filter(f=>!f.correct).map(f=>`${f.name}(want=${f.expected},got=${f.actual})`)};
+      const registration=register?await register(sample,structuredClone(ext)):null;
+      results[idx]={registration,issues:ext.issues,id:sample.id,family:sample.family,subset:sample.subset,method:proc.method||'error',level:ext.level,ms,rowAll,rowMand,wrong:rowAll.fields.filter(f=>!f.correct).map(f=>`${f.name}(want=${f.expected},got=${f.actual})`)};
     }
   };
   await Promise.all(Array.from({length:concurrency},worker));
@@ -485,7 +486,7 @@ async function runArm(label,cases,{runDoc,parse,sitesParse=null,concurrency=2}){
         p95:Math.round(percentile(times,0.95)),
       },
       byFamily:familySummary,
-      incompleteCases:normalRows.filter(r=>r.wrong.length).map(r=>({id:r.id,family:r.family,wrong:r.wrong})),
+      incompleteCases:normalRows.filter(r=>r.wrong.length).map(r=>({id:r.id,family:r.family,level:r.level,method:r.method,wrong:r.wrong})),
     },
     safety:{
       documents:safetyRows.length,
@@ -494,6 +495,8 @@ async function runArm(label,cases,{runDoc,parse,sitesParse=null,concurrency=2}){
     },
     falseGreenTotal,
     sitesParityMismatches,
+    reviewReasons:results.reduce((counts,row)=>{for(const reason of row.issues||[])counts[reason]=(counts[reason]||0)+1;return counts;},{}),
+    registrations:register?{tested:results.length,registered:results.filter(r=>r.registration?.registered).length,incorrect:results.filter(r=>r.registration?.registered&&!r.registration?.exact).length,normalRegistered:normalRows.filter(r=>r.registration?.registered).length,normalReview:normalRows.filter(r=>!r.registration?.registered).length,eligibleNative:normalRows.filter(r=>r.method==='pdf'&&!r.rowAll.requireReview).length,eligibleNativeRegistered:normalRows.filter(r=>r.method==='pdf'&&!r.rowAll.requireReview&&r.registration?.registered).length,results:results.map(r=>({id:r.id,...r.registration}))}:null,
   };
 }
 
@@ -511,6 +514,7 @@ function checkoutBaseline(repoRoot){
   return dir;
 }
 
+if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
 const repoRoot=resolve(new URL('../..',import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,'$1'));
 const outArg=process.argv.find(a=>a.startsWith('--out='))?.slice(6)||'';
 const skipBaseline=process.argv.includes('--only-current');
@@ -580,4 +584,6 @@ if(armA){
 if(armB.normal.incompleteCases.length){
   console.log(`\nIncomplete normal cases in Arm B (${armB.normal.incompleteCases.length}):`);
   for(const item of armB.normal.incompleteCases.slice(0,20))console.log(` - ${item.id} (${item.family}): ${item.wrong.join('; ')}`);
+}
+
 }
