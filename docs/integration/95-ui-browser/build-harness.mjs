@@ -26,6 +26,9 @@ async function snapshot(directory) {
   }
 }
 for (const directory of ['app', 'components', 'lib', 'styles', 'public']) await snapshot(path.join(sites, directory));
+// Sites imports the shared admin panel from the Node public tree. Capture its
+// bytes before bundling so the same source-stability assertion covers it too.
+await snapshot(path.join(repo, 'public'));
 await fs.mkdir(web, { recursive: true });
 const result = await require('esbuild').build({
   absWorkingDir: sites,
