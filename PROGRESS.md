@@ -1,3 +1,9 @@
+## 2026-12-14 — Ny releaseacceptans för PR #72
+
+**Målet 9,5/10 är inte uppnått.** Ny fryst OCR ger 100 % precision men 91,8 % recall och 63/100 kompletta normalfall; faktisk registrering 16/100, noll felaktiga. Tidigare påstående om noll felaktiga registreringar saknade nedströms mätning. Backup fortsätter nu över dygn med beständiga checkpoints; full adminpanel för ombearbetning, registreringsskydd, företagsgränser och beroenden är rättade. 368 produktfiler. Konservativ bedömning 275,5/330 (8,35/10); fulla slutgrindar måste knytas till exakt käll-SHA i PR-kvittot.
+
+[Ny rapport och 33 områden](docs/release-acceptance-2026-12-14/README.md) · [Förberedd publicering och externa steg](docs/release-acceptance-2026-12-14/release-runbook.md). Ingen produktion, main, verkligt schema eller massbatch har ändrats. Liveobservation: 683 original, 35 kopierade/0 verifierade; 689 i granskning; backupuppgift avstängd; bank frånkopplad. Produktion är FAILED/BLOCKED, inte enbart externt blockerad.
+
 ## 2026-12-14 · Slutförande av OCR, triage, kontrollerad ombearbetning och backup
 
 [Slutleverans och verifiering 2026-12-14](docs/final-completion-2026-12-14/README.md) på grenen `codex/mgeorge-final-complete-verification` ([PR 72](https://github.com/sharbel0022/Mgeorge/pull/72)), baserad på `a8234a2815e6148a93f28399b1d62a4d2c984355`. Verifierad kodcommit `298eae118f25490effa194f02ae0043e296e8cd6`.
