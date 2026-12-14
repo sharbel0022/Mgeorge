@@ -55,7 +55,7 @@ async function renderMessage(t,transaction,{finding}={}){
   const review={id:'synthetic-review',status:'draft',version:1,kind:'partial',invoice:{party:'SYNTHETIC CUSTOMER',number:'INVOICE-1'},facts:{total_cents:20000,paid_cents:10000,remaining_cents:10000},payments:[{...transaction,allocated:10000,effect:'payment'}],findings:finding?[{transaction_id:'finding',reason:'Synthetic uncertain suggestion',transaction:finding}]:[],subject:'Synthetic subject',body:'Synthetic body',recipient:'synthetic@example.test'};
   const state={cursor:0,review};globalThis[key]=state;t.after(()=>delete globalThis[key]);
   const shim=data(`const f=globalThis[${JSON.stringify(key)}];export const useState=x=>[f.cursor++===2?f.review:x,()=>{}],useRef=x=>({current:x}),useEffect=()=>{};`);
-  const {default:Messages}=await import(compile(read('../components/customer-messages.tsx'),{react:shim,'@/lib/payment-presentation':presentation}));
+  const {default:Messages}=await import(compile(read('../components/customer-messages.tsx'),{react:shim,'@/components/company-workspace':data('export const useCompanyWorkspace=()=>({canWrite:true,canManageIntegrations:true});'),'@/lib/payment-presentation':presentation}));
   const before=JSON.stringify(review),html=renderToStaticMarkup(React.createElement(Messages));assert.equal(JSON.stringify(review),before);return html;
 }
 

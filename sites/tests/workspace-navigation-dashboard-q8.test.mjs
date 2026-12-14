@@ -44,7 +44,7 @@ async function fixture(t,{settingsOnly=false,messagesOnly=false,realControl=fals
   '@/lib/reconciliation':noCalls(['analyze']),'@/lib/bankgiro-parser.js':noCalls(['parseSpecificationBytes']),
   '@/lib/imports':noCalls(['parseCSV','guessMapping','mapCSV','parseCAMT','sha256','readInvoiceFile','extractInvoiceText','downloadFile','csvCell']),
  }));
- const messages=messagesOnly?await import(compiled('../components/customer-messages.tsx',{react,'@/lib/domain':file('../lib/domain.ts'),'@/lib/payment-presentation':compiled('../lib/payment-presentation.ts',{'./domain':file('../lib/domain.ts'),'./reconciliation-engine.js':file('../lib/reconciliation-engine.js'),'./payment-references.js':file('../lib/payment-references.js')})})):null;
+ const messages=messagesOnly?await import(compiled('../components/customer-messages.tsx',{react,'@/components/company-workspace':data('export const useCompanyWorkspace=()=>({canWrite:true,canManageIntegrations:true});'),'@/lib/domain':file('../lib/domain.ts'),'@/lib/payment-presentation':compiled('../lib/payment-presentation.ts',{'./domain':file('../lib/domain.ts'),'./reconciliation-engine.js':file('../lib/reconciliation-engine.js'),'./payment-references.js':file('../lib/payment-references.js')})})):null;
  const original=emptyState();original.company={...original.company,name:'Original synthetic company'};
  const saved=structuredClone(original);saved.company.name='Saved synthetic company';
  f.original=original;f.saved=saved;

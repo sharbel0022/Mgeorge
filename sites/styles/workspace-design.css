@@ -192,7 +192,9 @@
   .app-shell .search-field input { font-size: 16px; }
   .app-shell .heading-actions { display: flex; padding-top: 16px; gap: 10px; }
   .app-shell .heading-actions .btn { flex: 1; white-space: normal; }
-  .app-shell .panel-heading { padding: 18px 16px; }
+  .app-shell .panel-heading { padding: 18px 16px; flex-wrap: wrap; }
+  .app-shell .panel-heading > :is(.search-field,.btn) { flex: 1 1 100%; max-width: 100%; min-width: 0; }
+  .app-shell .panel-heading .search-field input { width: 100%; min-width: 0; }
   .app-shell .panel-heading h2 { font-size: 15px; }
   .app-shell .table-toolbar { padding: 16px; }
   .app-shell .invoice-tools { gap: 10px; }
