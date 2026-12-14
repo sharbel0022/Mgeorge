@@ -9,6 +9,7 @@ import {buildOpticalInputs} from '../../test/helpers/ocr-quality-corpus.mjs';
 import {captureSource,sourceSummary,writeJson} from '../../scripts/quality/core.mjs';
 
 const output=resolve(process.argv[2]||'.codex-work/local-e2e');
+const reduced=process.env.MG_E2E_REDUCED==='1';
 mkdirSync(output,{recursive:true,mode:0o700});
 const widths=[320,390,768,1024,1440,1920];
 const source=sourceSummary(captureSource());
@@ -26,7 +27,9 @@ const views={
 async function run(runtime,service,role){
   const sites=runtime==='Sites',origin=service.origin;
   const identity=sites?{'oai-authenticated-user-id':'qa-'+role,'oai-authenticated-user-email':role+'@example.invalid'}:{};
-  const page=await browser.newPage({viewport:{width:1440,height:940},extraHTTPHeaders:identity,acceptDownloads:true});
+  const page=await browser.newPage({viewport:{width:1440,height:940},extraHTTPHeaders:identity,acceptDownloads:true,colorScheme:reduced?'dark':'light',reducedMotion:reduced?'reduce':'no-preference'});
+  const beforeErrors=errors.length;
+  await page.context().tracing.start({screenshots:true,snapshots:true,sources:false});
   page.setDefaultTimeout(8500);
   let view='overview',step='Start';
   const context=()=>({runtime,role,view,step});
@@ -287,7 +290,7 @@ async function run(runtime,service,role){
     }
   }
   const describe=n=>{
-    const text=n.getAttribute('aria-label')||n.getAttribute('title')||n.labels?.[0]?.innerText||n.placeholder||n.innerText||n.name||n.type;
+    const text=n.getAttribute('aria-label')||(!n.disabled&&n.getAttribute('title'))||n.labels?.[0]?.innerText||n.placeholder||n.innerText||n.name||n.type;
     return n.localName+' '+String(text).replace(/\s+/g,' ').slice(0,78);
   };
   // Run each shared control from each source view. A passing link on one page
@@ -299,6 +302,72 @@ async function run(runtime,service,role){
     const current=()=>new URL(page.url()).searchParams.get(sites?'view':'tab')||'overview';
     const main=page.locator('main:visible').first();
     const standalone=name.startsWith('/');
+    const appearance=button('Utseende');
+    const preferences=page.getByRole('dialog',{name:'Utseende'});
+    await asserted(appearance,'Öppna med tangentbord, stäng och återställ fokus',async()=>{
+      await appearance.focus();await page.keyboard.press('Enter');await preferences.waitFor();
+      if(name==='overview'){
+        for(const [key,title] of [['dark','Mörkt'],['light','Ljust'],['system','System']]){
+          const choice=preferences.getByRole('radio',{name:title});
+          await asserted(choice,'Spara '+title+' och använd rätt palett',async()=>{
+            await choice.check();
+            assert.equal(await page.evaluate(()=>localStorage.getItem('mg.appearance')),key);
+            assert.equal(await page.locator('html').getAttribute('data-theme'),key==='dark'||(key==='system'&&reduced)?'dark':'light');
+          });
+        }
+        const motion=preferences.getByRole('checkbox');
+        await asserted(motion,reduced?'Operativsystemets val har företräde':'Slå av rörelser och slå på dem igen',async()=>{
+          if(reduced){
+            assert.equal(await motion.isDisabled(),true);
+            assert.equal(await page.locator('html').getAttribute('data-motion'),'off');
+            return;
+          }
+          for(const expected of ['off','on']){
+            await motion.click();
+            assert.equal(await page.locator('html').getAttribute('data-motion'),expected);
+          }
+        });
+        const close=preferences.getByRole('button',{name:'Stäng utseende'});
+        await asserted(close,'Stäng dialogrutan',()=>close.click());
+      }else await page.keyboard.press('Escape');
+      await preferences.waitFor({state:'detached'});
+      await page.locator('.mg-appearance:focus').waitFor();
+    });
+    if(name==='overview'){
+      const range=page.getByLabel('Period för kassaflöde'),month=page.getByLabel('Månad i vald period');
+      const items=sites?(await api('state')).state.transactions:(await api('bank-transactions')).items;
+      assert.equal(items.length,1);
+      const entry=items[0],amount=sites?entry.amount:entry.amount_cents;
+      assert.equal(amount,-375000);
+      const anchor=(sites?entry.date:entry.booked_at).slice(0,7);
+      const normalize=text=>text.replace(/\s/g,'');
+      const total=async()=>{
+        assert.equal(normalize(await page.locator('.mg-sum .mg-out').innerText()),'↑Ut3750,00kr');
+        assert.equal(await page.locator('.mg-entry').count(),1);
+      };
+      await asserted(range,'En enda registrerad utbetalning i månad, kvartal och år',async()=>{
+        for(const [key,n] of [['quarter',3],['year',12],['month',Math.ceil(new Date(Date.UTC(+anchor.slice(0,4),+anchor.slice(5),0)).getUTCDate()/5)]]){
+          await range.selectOption(key);
+          assert.equal(await page.locator('.mg-bar').count(),n);
+          await total();
+        }
+      });
+      await asserted(month,'Tom period ger inga påhittade värden, återställ rätt belopp',async()=>{
+        assert.equal(await month.inputValue(),anchor);
+        await month.fill('2001-01');await month.press('Tab');await page.locator('.mg-no-data').waitFor();
+        assert.equal(await page.locator('.mg-sum').count(),0);
+        await month.fill(anchor);await month.press('Tab');await page.locator('.mg-sum').waitFor();await total();
+      });
+      for(const bar of await page.locator('.mg-bar').all()){
+        await asserted(bar,'Visa vald delperiod och sedan hela periodens netto',async()=>{
+          await bar.click();assert.equal(await bar.getAttribute('aria-pressed'),'true');
+          assert.equal(await page.locator('.mg-point').innerText(),await bar.getAttribute('aria-label'));
+          await bar.press('Enter');assert.equal(await bar.getAttribute('aria-pressed'),'false');
+          assert.match(normalize(await page.locator('.mg-point').innerText()),/Nettoförperioden[−-]3750,00kr/);
+        });
+      }
+      await balance(true);
+    }
     if(sites){
       const company=page.getByLabel('Aktivt företag',{exact:true});
       await asserted(company,'Endast det tilldelade företaget är valbart',async()=>{
@@ -404,12 +473,15 @@ async function run(runtime,service,role){
         await file.delete();
       });
     }
-    async function navigateButton(c,target,allowed=true){
+    async function navigateButton(c,target,allowed=true,scope){
       await asserted(c,allowed?'Öppna '+target+' och återvänd':'Inaktiverad för läsare',async()=>{
         assert.equal(await c.isDisabled(),!allowed);
         if(!allowed)return;
         await c.click();await page.waitForURL(u=>u.searchParams.get('view')===target);
-        await main.waitFor();await page.goBack();await c.waitFor();
+        await main.waitFor();
+        if(scope==='received-month')await page.locator('.filter-tabs button[aria-pressed=true]').filter({hasText:'Inbetalt denna månad'}).waitFor();
+        else if(scope)assert.equal(await page.getByLabel('Fakturastatus',{exact:true}).inputValue(),scope);
+        await page.goBack();await c.waitFor();
         assert.equal(current(),name);
       });
     }
@@ -439,7 +511,7 @@ async function run(runtime,service,role){
       await downloadControl(button(sites?'Exportera fakturor som CSV':'Exportera'),/Fakturanummer/);
     }
     if(sites&&name==='overview'){
-      for(const [i,target] of ['bank','receivable','payable','review'].entries())await navigateButton(page.locator('.economy-card').nth(i),target);
+      for(const [i,target] of ['bank','receivable','payable','review'].entries())await navigateButton(page.locator('.economy-card').nth(i),target,true,['received-month','unpaid','due-window'][i]);
       const connections=button('Anslutningar och driftstatus');
       await asserted(connections,'Visa och dölj driftstatus',async()=>{
         for(const target of ['true','false']){await connections.click();assert.equal(await connections.getAttribute('aria-expanded'),target);}
@@ -753,7 +825,7 @@ async function run(runtime,service,role){
           const {overflow,controls,clippedHeadings}=await page.evaluate(()=>{
             const nodes=[...document.querySelectorAll('button,a[href],select,textarea,input:not([type=hidden]),summary,[role=tab],[role=checkbox]')];
             const controls=nodes.filter(n=>n.getClientRects().length&&n.checkVisibility({visibilityProperty:true})&&!n.closest('[inert]')).map(n=>{
-              const label=n.getAttribute('aria-label')||n.getAttribute('title')||n.labels?.[0]?.innerText||n.placeholder||n.innerText||n.name||n.type;
+              const label=n.getAttribute('aria-label')||(!n.disabled&&n.getAttribute('title'))||n.labels?.[0]?.innerText||n.placeholder||n.innerText||n.name||n.type;
               return {label:n.localName+' '+String(label).replace(/\s+/g,' ').slice(0,78),disabled:n.matches(':disabled,[aria-disabled=true]')};
             });
             const clippedHeadings=[...document.querySelectorAll('.panel-heading > .btn,.panel-heading > .search-field')].filter(n=>{
@@ -811,6 +883,7 @@ async function run(runtime,service,role){
       }
     }
   }
+  await page.context().tracing.stop(errors.length>beforeErrors?{path:join(output,'failure-'+runtime+'-'+role+'.zip')}:{});
   await page.close();
 }
 
@@ -827,7 +900,18 @@ try{
   writeJson(join(output,'responses.json'),network);
   const rows=[['Runtime','Sida','Roll','Kontroll','Förväntat resultat','Faktiskt resultat','Status','Testbevis'],...matrix.values()];
   writeFileSync(join(output,'controls.csv'),'\ufeff'+rows.map(row=>row.map(x=>'"'+x.replaceAll('"','""')+'"').join(';')).join('\r\n'),{mode:0o600});
-  writeJson(join(output,'results.json'),{source,browser:browser.version(),synthetic:true,results,errors});
+  const headers=['Runtime','Sida','Komponent','Kontroll','Användarroll','Förväntad funktion','Förväntad animation','Observerat resultat','API och databas','Teststatus','Testbevis'];
+  const detailed=[headers,...[...matrix.values()].map(([runtime,view,role,control,expected,result,status,proof])=>{
+    const kind=control.split(' ')[0];
+    const part=({a:'Navigering',button:'Åtgärd',input:'Inmatning',select:'Väljare',summary:'Expanderbar panel',textarea:'Textfält'})[kind]||'Arbetsflöde';
+    const animation=reduced?'Avstängd':/Utseende/.test(control)?'Dialog 220 ms':/kassaflöde|vald period/.test(control)?'Staplar 430 ms':
+      /Navigera|Öppna .*och återvänd/.test(expected)?'Sidbyte 250 ms där tillämpligt':
+      /Inaktiv|Spärrad/.test(expected)?'Statisk':kind==='button'?'Tryck 120 ms där tillämpligt':kind==='summary'?'Expandera 200 ms':'Inbyggd eller statisk';
+    const backend=proof.match(/(?:GET|PATCH|POST|DELETE|PUT) \/api\/[^,]+/g)?.join(', ')||'Ingen separat API-observation';
+    return [runtime,view,part,control,role,expected,animation,result,backend,status,proof];
+  })];
+  writeFileSync(join(output,'control-matrix.csv'),'\ufeff'+detailed.map(row=>row.map(x=>'"'+x.replaceAll('"','""')+'"').join(';')).join('\r\n'),{mode:0o600});
+  writeJson(join(output,'results.json'),{source,reduced,browser:browser.version(),synthetic:true,results,errors});
   console.log({checks:results.length,errors:errors.length,layouts:geometry.length,rows:matrix.size});
 }
 assert.deepEqual(errors,[]);
