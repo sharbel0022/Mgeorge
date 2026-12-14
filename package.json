@@ -19,6 +19,7 @@
     "quality:bridge": "node scripts/quality/run.mjs bridge",
     "quality:performance": "node scripts/quality/run.mjs performance",
     "quality:browser": "node scripts/quality/run.mjs browser",
+    "quality:e2e": "node --experimental-strip-types qa/browser/local-e2e.mjs",
     "doctor": "node scripts/doctor/index.mjs",
     "stop": "node scripts/stop/index.mjs",
     "build": "node scripts/start/build.mjs"
