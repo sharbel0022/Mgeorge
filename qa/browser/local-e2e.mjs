@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {resolve,join} from 'node:path';
+import {setTimeout as delay} from 'node:timers/promises';
 import {chromium} from 'playwright';
 import {localRuntime,roles,fixtureAccount} from './local-runtime.mjs';
 import {buildOpticalInputs} from '../../test/helpers/ocr-quality-corpus.mjs';
@@ -35,7 +36,7 @@ async function run(runtime,service,role){
     if(url.pathname.startsWith('/api/'))network.push({...context(),path:url.pathname,method:r.request().method(),status:r.status(),ms:Math.round(r.request().timing().responseStart)});
   });
   // Restrict even the synthetic identity to this fresh loopback origin.
-  await page.route('**/*',route=>{
+  await page.context().route('**/*',route=>{
     const url=new URL(route.request().url());
     return url.origin===origin?route.continue():route.abort();
   });
@@ -249,7 +250,7 @@ async function run(runtime,service,role){
       });
       view=target;
       if(sites&&['overview','bank','review'].includes(target)){
-        await check('button Kontrollera alla betalningar',canManage?'Tillgänglig för administratör':'Spärrad utan integrationsbehörighet',async()=>{
+        await check(canManage?'Behörighet · starta kontroll':'button Kontrollera alla betalningar',canManage?'Tillgänglig för administratör':'Spärrad utan integrationsbehörighet',async()=>{
           const control=button('Kontrollera alla betalningar');
           await control.waitFor();
           assert.equal(await control.isDisabled(),!canManage);
@@ -267,9 +268,403 @@ async function run(runtime,service,role){
         }
       }
       if(target==='settings'&&sites){
-        await check('button Spara företagsuppgifter','Rätt roll för företagsinställningar',async()=>{
+        await check(canManage?'Behörighet · spara företag':'button Spara företagsuppgifter','Rätt roll för företagsinställningar',async()=>{
           const save=button('Spara företagsuppgifter');await save.waitFor();
           assert.equal(await save.isDisabled(),!canManage);
+        });
+      }
+    }
+  }
+  const describe=n=>{
+    const text=n.getAttribute('aria-label')||n.getAttribute('title')||n.labels?.[0]?.innerText||n.placeholder||n.innerText||n.name||n.type;
+    return n.localName+' '+String(text).replace(/\s+/g,' ').slice(0,78);
+  };
+  // Run each shared control from each source view. A passing link on one page
+  // cannot cover a stale link on another. Never submit provider forms here.
+  async function exerciseView(name){
+    await page.setViewportSize({width:1440,height:940});
+    const label=locator=>locator.evaluate(describe);
+    const asserted=async(c,expected,action)=>check(await label(c),expected,action);
+    const current=()=>new URL(page.url()).searchParams.get(sites?'view':'tab')||'overview';
+    const main=page.locator('main:visible').first();
+    const standalone=name.startsWith('/');
+    if(sites){
+      const company=page.getByLabel('Aktivt företag',{exact:true});
+      await asserted(company,'Endast det tilldelade företaget är valbart',async()=>{
+        assert.deepEqual(await company.locator('option').allTextContents(),['Syntetiska Test AB']);
+        assert.equal(await company.inputValue(),'qa');
+        await company.focus();await page.keyboard.press('ArrowDown');
+        assert.equal(await company.inputValue(),'qa');
+      });
+    }
+    if(!standalone){
+      const refresh=button(sites?'Uppdatera':'Uppdatera översikten');
+      await asserted(refresh,'Hämta aktuellt register och behåll vald sida',async()=>{
+        const [response]=await Promise.all([page.waitForResponse(r=>new URL(r.url()).pathname===(sites?'/api/state':'/api/dashboard')),refresh.click()]);
+        assert.equal(response.status(),200);
+        assert.equal(current(),name);
+        await balance(true);
+      });
+      if(sites){
+        const search=page.getByLabel('Sök i arbetsytan');
+        await asserted(search,'Hitta faktura 0606 och stäng med Escape',async()=>{
+          await search.fill('0606');
+          const results=page.locator('#workspace-search-results');
+          await results.getByText(/0606/).first().waitFor();
+          await search.press('Escape');
+          await results.waitFor({state:'hidden'});
+        });
+        const skip=page.locator('.skip-link').first();
+        await asserted(skip,'Tangentbordslänken flyttar fokus till huvudinnehållet',async()=>{
+          await skip.focus();await skip.press('Enter');
+          await page.locator('#main-content:focus').waitFor();
+        });
+      }else{
+        const bell=button('Visa aviseringar');
+        await asserted(bell,'Öppna aviseringar och stäng med Escape',async()=>{
+          await bell.click();await dialog.getByText('Aviseringar',{exact:true}).waitFor();
+          await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+        });
+      }
+      await page.setViewportSize({width:390,height:845});
+      const toggle=button(sites?'Öppna menyn':'Öppna meny');
+      await asserted(toggle,'Mobil meny med fokus och återgång',async()=>{
+        await toggle.click();await page.locator('.sidebar :focus').first().waitFor();
+        await page.keyboard.press('Escape');
+        await page.locator(sites?'.mobile-menu:focus':'.mobile-toggle:focus').waitFor();
+      });
+      await page.setViewportSize({width:1440,height:940});
+    }
+    for(const summary of await page.locator('summary:visible').all()){
+      await asserted(summary,'Visa och dölj innehåll med tangentbordet',async()=>{
+        const expanded=()=>summary.evaluate(n=>n.parentElement.open);
+        const initial=await expanded();
+        await summary.press('Enter');assert.equal(await expanded(),!initial);
+        await summary.press('Enter');assert.equal(await expanded(),initial);
+      });
+    }
+    for(const pager of await page.getByRole('button',{name:/^(Föregående|Nästa) sida$/}).all()){
+      await asserted(pager,'En enda sida ger spärrad sidväxling',async()=>assert.equal(await pager.isDisabled(),true));
+    }
+    if(name==='bank'){
+      const search=page.getByLabel('Sök bankhändelser',{exact:true});
+      const row=sites?button(/Visa betalning/):page.locator('[data-transaction]').first();
+      await asserted(search,'Begränsa till en träff, noll träffar och återställ',async()=>{
+        if(!sites)await page.locator('[data-bank-filter=all]').click();
+        await row.waitFor();await search.fill('saknas12345');await row.waitFor({state:'hidden'});
+        await search.fill('');await row.waitFor();
+      });
+    }
+    if(!sites&&['suppliers','customers'].includes(name)){
+      for(const selector of ['[data-filter-select=date]','[data-filter-select=status]','[data-invoice-sort]','[data-page-size]']){
+        const field=page.locator(selector);
+        await asserted(field,'Byt val, uppdatera listan och återställ',async()=>{
+          const initial=await field.inputValue();
+          const value=await field.locator('option').evaluateAll(nodes=>nodes.find(n=>!n.selected).value);
+          await field.selectOption(value);assert.equal(await field.inputValue(),value);
+          await field.selectOption(initial);assert.equal(await field.inputValue(),initial);
+        });
+      }
+      const sort=page.locator('button[data-sort]:visible').first();
+      await asserted(sort,'Växla sorteringsriktning och återställ',async()=>{
+        const before=await label(sort);
+        await sort.click();assert.notEqual(await label(sort),before);
+        await sort.click();assert.equal(await label(sort),before);
+      });
+    }
+    const writer=role!=='viewer',manager=!sites||['owner','admin'].includes(role);
+    async function modalControl(c,allowed=true){
+      await asserted(c,allowed?'Öppna dialog och stäng utan ny post':'Inaktiverad för rollen',async()=>{
+        assert.equal(await c.isDisabled(),!allowed);
+        if(!allowed)return;
+        await c.click();await dialog.waitFor();
+        assert.ok((await dialog.innerText()).trim().length>0);
+        await page.keyboard.press('Escape');
+        await dialog.waitFor({state:'hidden'});
+        await balance(true);
+      });
+    }
+    async function downloadControl(c,expected){
+      await asserted(c,'Ladda ned fil och kontrollera innehållet',async()=>{
+        const [file]=await Promise.all([page.waitForEvent('download'),c.click()]);
+        const stream=await file.createReadStream(),parts=[];
+        for await(const part of stream)parts.push(part);
+        assert.match(Buffer.concat(parts).toString(),expected);
+        await file.delete();
+      });
+    }
+    async function navigateButton(c,target,allowed=true){
+      await asserted(c,allowed?'Öppna '+target+' och återvänd':'Inaktiverad för läsare',async()=>{
+        assert.equal(await c.isDisabled(),!allowed);
+        if(!allowed)return;
+        await c.click();await page.waitForURL(u=>u.searchParams.get('view')===target);
+        await main.waitFor();await page.goBack();await c.waitFor();
+        assert.equal(current(),name);
+      });
+    }
+    if(!sites){
+      for(const c of await page.locator('[data-action=bank-file]:visible,[data-action=upload-invoice]:visible').all()){
+        const bank=await c.getAttribute('data-action')==='bank-file';
+        await asserted(c,'Rätt filtyper och avbryt utan att spara',async()=>{
+          const [picker]=await Promise.all([page.waitForEvent('filechooser'),c.click()]);
+          assert.match(await picker.element().getAttribute('accept'),bank?/\.csv/:/\.pdf/);
+          await picker.setFiles([]);await balance(true);
+        });
+      }
+      for(const c of await page.locator('[data-action=new-invoice]:visible,[data-action=gmail-settings]:visible,[data-action=import-history]:visible,[data-import]:visible,[data-invoice]:visible').all())await modalControl(c);
+      if(name==='settings')await downloadControl(button('Exportera register'),/0606/);
+      if(['customers','suppliers'].includes(name)){
+        const first=page.locator('button[data-page="1"][aria-current=page]');
+        await asserted(first,'Behåll första sidan',async()=>{await first.click();await first.waitFor();});
+      }
+    }
+    if(name===(sites?'receivable':'customers')){
+      const q=page.getByLabel('Sök fakturor',{exact:true});
+      await asserted(q,'Sök i tomt kundregister och återställ',async()=>{
+        await q.fill('0606');assert.equal(await q.inputValue(),'0606');
+        assert.equal(await main.getByText('0606',{exact:true}).count(),0);
+        await q.fill('');
+      });
+      await downloadControl(button(sites?'Exportera fakturor som CSV':'Exportera'),/Fakturanummer/);
+    }
+    if(sites&&name==='overview'){
+      for(const [i,target] of ['bank','receivable','payable','review'].entries())await navigateButton(page.locator('.economy-card').nth(i),target);
+      const connections=button('Anslutningar och driftstatus');
+      await asserted(connections,'Visa och dölj driftstatus',async()=>{
+        for(const target of ['true','false']){await connections.click();assert.equal(await connections.getAttribute('aria-expanded'),target);}
+      });
+      await navigateButton(button('Visa alla'),'review');
+      for(const [i,target] of ['bank','receivable'].entries())await navigateButton(page.getByRole('button',{name:'Alla',exact:true}).nth(i),target);
+    }
+    if(sites&&['receivable','payable'].includes(name)){
+      await navigateButton(button('Importera faktura'),'imports',writer);
+      if(name==='receivable'){
+        await modalControl(button('Ny faktura'),writer);
+        await modalControl(button('Lägg till faktura'),writer);
+        const status=page.getByLabel('Fakturastatus',{exact:true});
+        await asserted(status,'Välj betald och återställ till alla',async()=>{
+          await status.selectOption('paid');assert.equal(await status.inputValue(),'paid');await status.selectOption('all');
+        });
+      }else await modalControl(button('Öppna faktura 0606'));
+    }
+    if(sites&&name==='bank'){
+      await modalControl(button('Importera betalningsspecifikation'),writer);
+      await modalControl(button('Lägg till'),writer);
+      await modalControl(button(/Visa betalning/));
+    }
+    if(sites&&name==='imports'){
+      await modalControl(button('Importera bankunderlag'),writer);
+      await modalControl(button('Importera faktura eller mejl'),writer);
+      await downloadControl(button('Ladda ned CSV-mall'),/Datum;Belopp;Betalare;OCR/);
+    }
+    if(sites&&name==='connections'){
+      for(const item of await page.locator('main select:visible,main button:visible').all()){
+        if(!/Hämta bankalternativ|Koppla banken|select (Företag|Bank med stöd)/.test(await label(item)))continue;
+        await asserted(item,'Spärrad utan konfigurerad banktjänst',async()=>assert.equal(await item.isDisabled(),true));
+      }
+    }
+    if(sites&&name==='review'){
+      const category=page.getByLabel('Typ av ärende');
+      for(const [i,key] of ['all','payments','document','message'].entries()){
+        const tab=page.locator('.control-filter-tabs button').nth(i);
+        await asserted(tab,'Markera flik och välj motsvarande ärendetyp',async()=>{
+          await tab.click();assert.equal(await tab.getAttribute('aria-pressed'),'true');
+          assert.equal(await category.inputValue(),key);
+        });
+      }
+      await asserted(category,'Återgå till alla ärenden',async()=>{
+        await category.selectOption('all');assert.equal(await page.locator('.control-filter-tabs button').first().getAttribute('aria-pressed'),'true');
+      });
+      const sort=page.getByLabel('Sortera granskningskön');
+      await asserted(sort,'Växla sortering och återställ prioritet',async()=>{
+        await sort.selectOption({index:1});assert.notEqual(await sort.inputValue(),'priority');await sort.selectOption('priority');
+      });
+      const q=page.getByLabel('Filtrera granskningskön');
+      await asserted(q,'Skriv och rensa söktext',async()=>{
+        await q.fill('saknas');assert.equal(await q.inputValue(),'saknas');await q.fill('');
+      });
+    }
+    if(sites&&['documents','/gmail','messages','/kundmeddelanden'].includes(name)){
+      const docs=['documents','/gmail'].includes(name);
+      const actions=docs?[['Koppla Gmail',manager],['Tolka väntande underlag',manager],['Aktivera dokumentautomatik',manager]]:
+        [['Uppdatera avstämning och kö',writer],['Aktivera Gmail-utskick',manager]];
+      for(const [text,allowed] of actions){
+        const c=button(text);
+        // Keep the permission check separate from an unexecuted provider action.
+        await check(allowed?'Behörighet · '+text:await label(c),allowed?'Tillgänglig för rollen':'Spärrad för rollen',async()=>{
+          await c.waitFor();assert.equal(await c.isDisabled(),!allowed);
+        });
+      }
+      if(docs){
+        const other=page.getByLabel(/Visa även övriga underlag/);
+        await asserted(other,'Växla visning och återställ',async()=>{
+          await other.check();assert.equal(await other.isChecked(),true);await other.uncheck();
+        });
+        if(manager)await check('button Tolka väntande underlag','Läs den tomma OCR-kön utan ny faktura',async()=>{
+          await post('/api/gmail/process',()=>click('Tolka väntande underlag'));
+          await balance(true);
+        });
+        if(manager)await check('button Aktivera dokumentautomatik','Aktivera och pausa i isolerad D1',async()=>{
+          for(const [text,enabled] of [['Aktivera dokumentautomatik',true],['Pausa dokumentautomatik',false]]){
+            await post('/api/gmail/automation',()=>click(text));
+            assert.equal((await api('gmail/status')).processing.enabled,enabled);
+          }
+          await button('Aktivera dokumentautomatik').waitFor();
+        });
+      }else if(writer){
+        await check('button Uppdatera avstämning och kö','Kontrollera kön och bevara matchning utan utskick',async()=>{
+          await post('/api/customer-messages/reconcile',()=>click('Uppdatera avstämning och kö'));
+          await balance(true);
+        });
+      }
+    }
+    if(sites&&['settings','history'].includes(name)){
+      await downloadControl(button(name==='settings'?'Exportera alla uppgifter':'Exportera hela historiken'),/0606/);
+      if(name==='settings')for(const title of ['Företagsnamn','Faktureringsmejl']){
+        const c=page.getByLabel(title,{exact:true});
+        await asserted(c,'Redigering tillåten enbart för owner och admin',async()=>{
+          assert.equal(await c.isDisabled(),!manager);
+          if(manager){const old=await c.inputValue();await c.fill('qa@example.invalid');assert.equal(await c.inputValue(),'qa@example.invalid');await c.fill(old);}
+        });
+      }
+    }
+    if(sites&&name==='contacts'){
+      const q=page.getByLabel('Sök kontakter'),invoice=button(/0606/);
+      await asserted(q,'Filtrera bort kontakten och återställ listan',async()=>{
+        await invoice.waitFor();await q.fill('saknas12345');await invoice.waitFor({state:'hidden'});await q.fill('');await invoice.waitFor();
+      });
+      await modalControl(invoice);
+    }
+    if(!sites&&name==='settings'){
+      const form=page.locator('#settings-form');
+      const values={company_name:'Syntetiska Test AB',organization_number:'5560160680',email:'qa@example.invalid',phone:'00000000',bankgiro:'123-4567',address:'Testgatan 1',
+        gmail_sync_interval_minutes:0,sync_interval_minutes:0,auto_register_known:false,notifications_due:false,notifications_review:false};
+      const controls=await form.locator('input,select').all();
+      const names=[];
+      for(const field of controls){
+        const key=await field.getAttribute('name'),value=values[key];assert.notEqual(value,undefined);
+        names.push([key,await label(field)]);
+        if(typeof value==='boolean'){await field.setChecked(!value);await field.setChecked(value);}
+        else if(typeof value==='number'){await field.selectOption('30');await field.selectOption('0');}
+        else await field.fill(value);
+      }
+      await asserted(button('Spara inställningar'),'Spara och läs tillbaka elva inställningar efter omladdning',async()=>{
+        const [response]=await Promise.all([page.waitForResponse(r=>r.request().method()==='PATCH'&&r.url()===origin+'/api/settings'),click('Spara inställningar')]);
+        assert.equal(response.status(),200);
+        await page.reload({waitUntil:'networkidle'});
+        const saved=await api('settings');
+        assert.equal(names.length,Object.keys(values).length);
+        for(const [key,text] of names){
+          const c=field(key),value=values[key];assert.equal(saved[key],value);
+          assert.equal(typeof value==='boolean'?await c.isChecked():await c.inputValue(),typeof value==='boolean'?value:String(value));
+          record(text,'Beständig inställning '+key,'API och formulär överens efter omladdning','VERIFIED','PATCH /api/settings 200, GET /api/settings 200');
+        }
+      });
+      const ai=button('OpenAI-status');
+      await asserted(ai,'Visa status utan aktivering',async()=>{
+        const [response]=await Promise.all([page.waitForResponse(origin+'/api/admin/ai-status'),ai.click()]);
+        assert.equal((await response.json()).liveVerified,false);await dialog.waitFor();
+        await page.keyboard.press('Escape');
+      });
+    }
+    if(!sites&&name==='overview'){
+      const other=button('Visa övriga händelser');
+      await asserted(other,'Öppna övriga bankhändelser',async()=>{
+        await other.click();await page.locator('[data-bank-filter=other].active').waitFor();
+        assert.equal(current(),'bank');await page.goBack();await other.waitFor();
+      });
+    }
+    if(!sites&&name==='connections'){
+      await modalControl(button('Koppla från banken'));
+      const range=page.locator('summary').filter({hasText:'Välj datumintervall'});
+      await range.click();
+      await check('input date','Från och till går att ange utan synkronisering',async()=>{
+        const dates=page.locator('input[type=date]:visible');assert.equal(await dates.count(),2);
+        for(const [i,d] of ['2026-10-25','2026-10-30'].entries()){
+          await dates.nth(i).fill(d);assert.equal(await dates.nth(i).inputValue(),d);
+        }
+      });
+      await range.click();
+    }
+    if(sites&&name==='overview')await navigateButton(button('Visa underlag'),'review');
+    if(sites&&name==='bank'){
+      await page.setViewportSize({width:390,height:840});
+      await modalControl(page.locator('.bank-payment-card:visible').first());
+      await page.setViewportSize({width:1440,height:940});
+    }
+    if(sites&&name==='settings'){
+      if(manager){
+        await check('button Spara företagsuppgifter','Spara syntetisk faktureringsadress och läs tillbaka',async()=>{
+          const address=role+'@example.invalid';
+          await page.getByLabel('Faktureringsmejl',{exact:true}).fill(address);
+          await post('/api/state',()=>click('Spara företagsuppgifter'));
+          assert.equal((await api('state')).state.company.email,address);
+          await go(name);
+          assert.equal(await page.getByLabel('Faktureringsmejl',{exact:true}).inputValue(),address);
+        });
+        const ai=button(/AI-status/);
+        await asserted(ai,'Hämta aktuell status utan överföring av dokument',async()=>{
+          const [response]=await Promise.all([page.waitForResponse(origin+'/api/admin/ai-status'),ai.click()]);
+          assert.equal((await response.json()).liveVerified,false);
+        });
+      }
+      const demo=button('Öppna demoläge');
+      await asserted(demo,'Återgå till samma faktura efter demo',async()=>{
+        await demo.click();await page.locator('.demo-banner').waitFor();await click('Avsluta demo');
+        await page.locator('.demo-banner').waitFor({state:'hidden'});await go(name);await balance(true);
+      });
+    }
+    if(sites&&name==='/bank'){
+      const skip=page.locator('.skip-link').first();
+      await asserted(skip,'Hoppa till bankanslutningen',async()=>{
+        await skip.focus();await skip.press('Enter');await page.locator('#onboarding-content:focus').waitFor();
+      });
+      const add=button('Lägg till företag');
+      if(await add.isVisible())await asserted(add,'Öppna företagsformulär och avbryt',async()=>{
+        await add.click();await button('Skapa företag').waitFor();await click('Avbryt');await add.waitFor();
+      });
+    }
+    if(sites&&['/gmail','/kundmeddelanden'].includes(name)){
+      for(const link of await page.locator('a[href="/"]:visible,a[href="/gmail"]:visible').all()){
+        const href=await link.getAttribute('href');
+        await asserted(link,'Öppna '+href+' och återvänd',async()=>{
+          await link.click();await page.waitForURL(origin+href);await main.waitFor();
+          await page.goBack({waitUntil:'domcontentloaded'});await link.waitFor();
+        });
+      }
+    }
+    if(standalone)return;
+    const nav=sites?'a[href="/"]:visible,a[href^="/?view="]:visible':'[data-nav]:visible';
+    for(const item of await page.locator(nav).all()){
+      const target=sites?new URL(await item.getAttribute('href'),origin).searchParams.get('view')||'overview':await item.getAttribute('data-nav');
+      assert.ok(views[runtime].includes(target),target);
+      const filter=await item.getAttribute('data-filter');
+      await asserted(item,'Navigera till '+target+(filter?' med filter '+filter:''),async()=>{
+        await item.click();
+        await page.waitForURL(url=>(url.searchParams.get(sites?'view':'tab')||'overview')===target);
+        await main.waitFor();
+        assert.ok((await main.innerText()).trim().length>0);
+        if(filter)assert.equal(await page.locator('[data-filter-select=status]').inputValue(),filter);
+        if(target!==name){
+          await page.goBack();
+          await page.waitForURL(url=>url.searchParams.get(sites?'view':'tab')===name||name==='overview'&&url.pathname==='/'&&!url.search);
+          await item.waitFor();
+        }
+      });
+    }
+    if(sites){
+      // These routes cause a real document load. Finish them after same-page navigation.
+      for(const link of await page.locator('a[href="/bank"]:visible,a[href="/gmail"]:visible,a[href="/kundmeddelanden"]:visible').all()){
+        const href=await link.getAttribute('href');
+        await asserted(link,'Öppna '+href+' med fungerande retur',async()=>{
+          const popup=await link.getAttribute('target')==='_blank';
+          const target=popup?(await Promise.all([page.waitForEvent('popup'),link.click()]))[0]:page;
+          if(!popup)await link.click();
+          await target.waitForURL(origin+href);
+          await target.locator('main:visible').first().waitFor();
+          if(popup)await target.close();
+          else{await page.goBack({waitUntil:'domcontentloaded'});await link.waitFor();}
+          assert.equal(current(),name);
         });
       }
     }
@@ -324,27 +719,64 @@ async function run(runtime,service,role){
           await page.evaluate(()=>document.fonts.ready);
           const path=[runtime,role,name.replace('/','page-'),width].join('-')+'.png';
           await page.screenshot({path:join(output,path),fullPage:true,animations:'disabled'});
-          const {overflow,controls}=await page.evaluate(()=>{
+          const {overflow,controls,clippedHeadings}=await page.evaluate(()=>{
             const nodes=[...document.querySelectorAll('button,a[href],select,textarea,input:not([type=hidden]),summary,[role=tab],[role=checkbox]')];
-            const controls=nodes.filter(n=>n.getClientRects().length&&!n.closest('[inert]')).map(n=>{
+            const controls=nodes.filter(n=>n.getClientRects().length&&n.checkVisibility({visibilityProperty:true})&&!n.closest('[inert]')).map(n=>{
               const label=n.getAttribute('aria-label')||n.getAttribute('title')||n.labels?.[0]?.innerText||n.placeholder||n.innerText||n.name||n.type;
               return {label:n.localName+' '+String(label).replace(/\s+/g,' ').slice(0,78),disabled:n.matches(':disabled,[aria-disabled=true]')};
             });
-            return {overflow:document.documentElement.scrollWidth-innerWidth,controls};
+            const clippedHeadings=[...document.querySelectorAll('.panel-heading > .btn,.panel-heading > .search-field')].filter(n=>{
+              const rect=n.getBoundingClientRect(),parent=n.parentElement.getBoundingClientRect();
+              return rect.width>0&&(rect.left<parent.left-1||rect.right>parent.right+1||n.scrollWidth>n.clientWidth+1||
+                (n.matches('.search-field')&&parent.width>200&&rect.width<140));
+            }).length;
+            return {overflow:document.documentElement.scrollWidth-innerWidth,controls,clippedHeadings};
           });
-          geometry.push({...context(),width,overflow,path,controls:controls.length});
+          geometry.push({...context(),width,overflow,clippedHeadings,path,controls:controls.length});
+          assert.equal(clippedHeadings,0,'Clipped panel controls at '+width);
           if(overflow>1)throw Error('Horizontal overflow '+overflow+'px at '+width);
           for(const {label,disabled} of controls){
             const key=JSON.stringify([runtime,view,role,label]);
-            if(!matrix.has(key))record(label,'Funktionsprov behövs',disabled?'Inaktiverad':'Synlig','NOT RUN',path);
+            if(!matrix.has(key)){
+              const provider=/^button (Koppla Gmail|Aktivera Gmail-utskick|Förnya anslutningen|Uppdatera bankhändelser)$/.test(label);
+              if(provider&&!disabled)record(label,'Giltigt externt medgivande','Ingen extern behörighet i testmiljön','BLOCKED',path);
+              else record(label,'Funktionsprov behövs',disabled?'Inaktiverad':'Synlig','NOT RUN',path);
+            }
           }
         }
         record('Sidvisning','Läsbar arbetsyta utan sidspill','HTTP 200, main synlig, '+testedWidths.join('/')+' px','VERIFIED','geometry.json');
         results.push({...context(),status:'VERIFIED'});
+        await exerciseView(name);
       }catch(error){
         errors.push({...context(),message:error.message.slice(0,250)});
-        record('Sidvisning','Läsbar arbetsyta utan sidspill',error.message.slice(0,150),'FAILED','geometry.json');
-        console.error(runtime,role,name,error.message.slice(0,120));
+        if(step==='Sidvisning')record('Sidvisning','Läsbar arbetsyta utan sidspill',error.message.slice(0,150),'FAILED','geometry.json');
+        await page.screenshot({path:join(output,'failure-'+runtime+'-'+role+'.png')});
+        console.error(runtime,role,name,step,error.message.slice(0,200));
+      }
+    }
+    if(!sites||role==='owner'||role==='admin'){
+      for(const name of sites?['overview','bank','review']:['overview','review']){
+        try{
+          await go(name);
+          await check('button Kontrollera alla betalningar','Beständig körning, avslut eller redovisat hinder utan saldofel',async()=>{
+            const {job}=await post('/api/payment-control/run',()=>click('Kontrollera alla betalningar'));
+            assert.ok(job.id);
+            let run;
+            for(let attempt=0;attempt<42;attempt++){
+              ({run}=await api('payment-control/overview'));
+              assert.equal(run?.id,job.id);
+              if(run.status!=='running')break;
+              await delay(750);
+            }
+            assert.ok(['partial','complete'].includes(run.status),run.status);
+            assert.ok(run.finished_at);
+            await balance(true);
+          });
+        }catch(error){
+          errors.push({...context(),message:error.message.slice(0,250)});
+          console.error(runtime,role,name,step,error.message.slice(0,200));
+          break;
+        }
       }
     }
   }
